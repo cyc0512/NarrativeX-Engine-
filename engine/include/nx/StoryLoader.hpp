@@ -44,6 +44,16 @@ public:
         }
 
         cat.finalize_index();
+        cat.finalize_chains();
+
+        // v5.1：地图解锁锚点。story 顶层 map_unlock_after 指向的节点，其 timeline 即解锁阈值；
+        // 当前节点 timeline 小于该值 → 地图锁定（开局主线阶段用）。缺省不设锁。
+        if (doc.contains("map_unlock_after") && doc["map_unlock_after"].is_string()) {
+            const NodeId anchor = doc["map_unlock_after"].get<std::string>();
+            const NodeSpec* a = cat.find(anchor);
+            if (a) cat.map_unlock_seq = a->timeline;
+        }
+
         validate(cat, entry);
         return cat;
     }
@@ -68,6 +78,38 @@ public:
         st.phase_index = d.value("phase_index", 0);
         st.current_node = d.value("current_node", "0");
         st.affinity = d.value("affinity", 90);
+        st.violation_count = d.value("violation_count", 0);
+        st.location = d.value("location", "home");   // v5：旧档缺省 home，向后兼容
+        st.world_minutes = d.value("world_minutes", 0);   // v6：旧档缺省 0 = 起点时刻
+        // v7：逐 NPC 关系。旧档没有 relationships 时，把全局 affinity 迁到木子因名下，
+        // 保证"哥哥"这条主关系的历史投入不被丢弃；其余 NPC 仍走 baseline 缺省。
+        if (d.contains("relationships") && d["relationships"].is_object()) {
+            for (auto it = d["relationships"].begin(); it != d["relationships"].end(); ++it) {
+                const auto& v = it.value();
+                NpcRelationship r;
+                r.affinity      = v.value("affinity", 50);
+                r.trust         = v.value("trust", 50);
+                r.stage         = v.value("stage", std::string("stranger"));
+                r.progress_node = v.value("progress_node", std::string());
+                r.tone          = v.value("tone", std::string());
+                r.affinity_low  = v.value("affinity_low", false);
+                r.trust_low     = v.value("trust_low", false);
+                r.violation_count = v.value("violation_count", 0);
+                st.relationships[it.key()] = r;
+            }
+        } else {
+            NpcRelationship r;
+            r.affinity = st.affinity;   // 旧档全局好感 → 木子因
+            r.trust    = 90;            // 多年收养，信赖起点高
+            r.stage    = "family";
+            r.affinity_low = (r.affinity < 50);
+            r.trust_low    = false;
+            st.relationships["muziyin"] = r;
+        }
+        if (d.contains("emotions")) {                      // v6：瞬时情绪滚动槽
+            for (const auto& e : d["emotions"])
+                st.emotions.push_back({e.value("tag", ""), e.value("at", 0LL)});
+        }
         if (d.contains("tags"))  for (const auto& t : d["tags"])  st.tags.insert(t.get<std::string>());
         if (d.contains("items")) for (const auto& i : d["items"]) st.items.insert(i.get<std::string>());
         if (d.contains("visited"))
@@ -108,6 +150,30 @@ public:
         d["phase_index"] = st.phase_index;
         d["current_node"] = st.current_node;
         d["affinity"] = st.affinity;
+        d["violation_count"] = st.violation_count;
+        d["location"] = st.location;   // v5：主线解耦后的当前所在地
+        d["world_minutes"] = st.world_minutes;   // v6：世界时钟累计分钟（背景层）
+        d["relationships"] = Json::object();     // v7：逐 NPC 关系（只含被触碰/长期者）
+        for (const auto& kv : st.relationships) {
+            const auto& r = kv.second;
+            Json o;
+            o["affinity"]      = r.affinity;
+            o["trust"]         = r.trust;
+            o["stage"]         = r.stage;
+            o["progress_node"] = r.progress_node;
+            o["tone"]          = r.tone;
+            o["affinity_low"]  = r.affinity_low;
+            o["trust_low"]     = r.trust_low;
+            o["violation_count"] = r.violation_count;
+            d["relationships"][kv.first] = o;
+        }
+        d["emotions"] = Json::array();           // v6：瞬时情绪（只给语气，不进门控）
+        for (const auto& e : st.emotions) {
+            Json o;
+            o["tag"] = e.tag;
+            o["at"]  = e.at;
+            d["emotions"].push_back(o);
+        }
         d["tags"] = Json::array();
         for (const auto& t : st.tags) d["tags"].push_back(t);
         d["items"] = Json::array();
@@ -178,8 +244,7 @@ public:
         b.routes = c.value("routes", b.routes);
         b.output = c.value("output", b.output);
         b.max_history_turns = c.value("max_history_turns", b.max_history_turns);
-        b.total_tokens = std::min(c.value("total_tokens", kMaxPromptTokens), kMaxPromptTokens);
-        if (b.total_tokens < 1) b.total_tokens = kMaxPromptTokens;
+        b.total_tokens = c.value("total_tokens", b.total_tokens);
         return b;
     }
 
@@ -204,17 +269,21 @@ public:
             if (n.intent.description.empty() && n.kind != NodeKind::Fallback)
                 errs.push_back("节点 " + n.id + " 缺少 intent.description，AI 将无法判断这条路通向什么");
 
-            // ---- v4 结构不变量 ----
-            if (n.ntype == NodeType::Dynamic && !n.init_after.empty()
-                && cat.find(n.init_after) == nullptr)
-                errs.push_back("动态节点 " + n.id + " 的 init_after='" + n.init_after + "' 不存在");
-            if (n.ntype == NodeType::Preposable) {
-                if (n.insert_at.empty())
-                    errs.push_back("可前置节点 " + n.id + " 缺少 insert_at 锚点列表");
-                for (const auto& a : n.insert_at)
-                    if (cat.find(a) == nullptr)
-                        errs.push_back("可前置节点 " + n.id + " 的 insert_at='" + a + "' 不存在");
+            // ---- 1201 结构不变量：世界时钟 T0 + 链/树结构 ----
+            if (n.chain_role == "entry") {
+                if (n.t0 < 0)
+                    errs.push_back("链入口 " + n.id + " 缺少 t0（世界分钟基准）");
+                if (n.chain_id.empty())
+                    errs.push_back("链入口 " + n.id + " 缺少 chain_id");
+                if (n.ntype == NodeType::Fixed && n.fixed_window < -1)
+                    errs.push_back("固定链入口 " + n.id + " 的 fixed_window 非法");
             }
+            if (n.chain_role == "tail" && n.tail_mark.empty())
+                errs.push_back("链尾 " + n.id + " 缺少 tail_mark（完成标记）");
+            if (!n.tail_mark.empty() && n.chain_role != "tail")
+                errs.push_back("节点 " + n.id + " 声明 tail_mark 但 chain_role 不是 tail");
+            if (!n.chain_id.empty() && n.chain_role.empty())
+                errs.push_back("节点 " + n.id + " 声明 chain_id 但缺少 chain_role(entry/step/tail)");
             // 禁止回退：任何节点（含固定骨架）都不得指向时间线更早的非结局节点。
             // 固定骨架是静态链 / 二叉链（不动）；动态 / 可前置节点挂在其分支上可自由向前分叉，
             // 但整图（骨架 + 挂载）一律不得倒流回更早时间线——这是"剧情不紊乱"的硬保证。
@@ -233,6 +302,16 @@ public:
                 for (const auto& o : n.options) back("options.next", o.next);
             }
         }
+        // 1201：每条链/树必须有且仅有一个入口，且至少有一个尾端。
+        for (const auto& cid : cat.chain_ids) {
+            auto e = cat.entry_by_chain.find(cid);
+            if (e == cat.entry_by_chain.end())
+                errs.push_back("链 " + cid + " 缺少 entry 节点");
+            auto t = cat.tails_by_chain.find(cid);
+            if (t == cat.tails_by_chain.end() || t->second.empty())
+                errs.push_back("链 " + cid + " 缺少 tail 节点（无法写完成标记）");
+        }
+
         if (!has_fallback)
             errs.push_back("剧本缺少 kind=fallback 的兜底节点：一旦 Frontier 重算为空就会死锁");
         if (cat.find(entry) == nullptr)
@@ -290,6 +369,8 @@ private:
             n.npc_state = opt_str(p, "npc_state");
             n.hint      = opt_str(p, "hint");
             n.speaker   = opt_str(p, "speaker", "木子因");
+            n.speaker_display = opt_str(p, "display_speaker", "");
+            n.portrait_expr = opt_str(p, "portrait_expr", "");
             if (p.contains("redeem_variant") && p["redeem_variant"].is_object()) {
                 const Json& rv = p["redeem_variant"];
                 n.redeem_variant.narrator  = opt_str(rv, "narrator");
@@ -305,6 +386,7 @@ private:
                 OptionDef d;
                 d.text = opt_str(o, "text");
                 d.next = opt_str(o, "next");
+                d.advance_minutes = o.value("advance_minutes", -1);
                 n.options.push_back(d);
             }
         n.default_next  = opt_str(raw, "default_next");
@@ -351,6 +433,7 @@ private:
             n.effects.remove_items = opt_strs(e, "remove_items");
             n.effects.affinity_delta = e.value("affinity_delta", 0.0);
             n.effects.set_phase = opt_str(e, "set_phase");
+            n.effects.violation_delta = e.value("violation_delta", 0);
             n.effects.summary_hint = opt_str(e, "summary_hint");
         }
 
@@ -363,32 +446,32 @@ private:
             n.intent.must_freeform = it.value("must_freeform", false);
         }
 
-        // 👇 新增：解析动态调度条件
-        if (raw.contains("early_trigger") && raw["early_trigger"].is_object()) {
-            const Json& et = raw["early_trigger"];
-            n.early_trigger.tags_all = opt_strs(et, "tags_all");
-            n.early_trigger.tags_any = opt_strs(et, "tags_any");
-            n.early_trigger.min_step = et.value("min_step", 0);
-            n.early_trigger.require_node = opt_str(et, "require_node");
-            n.early_trigger.required_phase = opt_str(et, "required_phase");
-        }
-        
-        if (raw.contains("late_recover") && raw["late_recover"].is_object()) {
-            const Json& lr = raw["late_recover"];
-            n.late_recover.tags_all = opt_strs(lr, "tags_all");
-            n.late_recover.tags_any = opt_strs(lr, "tags_any");
-            n.late_recover.min_step = lr.value("min_step", 0);
-            n.late_recover.require_node = opt_str(lr, "require_node");
-            n.late_recover.required_phase = opt_str(lr, "required_phase");
-        }
 
-        // 👇 v4：时间线与锚点/触发模型（additive，v3 脚本缺省值即 Fixed/0/空）
+        // 👇 1201：世界时钟 T0 + 链/树结构（additive，旧脚本缺省即普通节点）
         n.timeline = raw.value("timeline", 0LL);
-        n.init_after = opt_str(raw, "init_after");
-        n.insert_at = opt_strs(raw, "insert_at");
+        n.t0 = raw.value("t0", -1);
+        n.fixed_window = raw.value("fixed_window", -1);
+        n.chain_id = opt_str(raw, "chain_id");
+        n.chain_role = opt_str(raw, "chain_role");
+        n.tail_mark = opt_str(raw, "tail_mark");
+        n.init_after = opt_str(raw, "init_after");   // deprecated
+        n.insert_at = opt_strs(raw, "insert_at");    // deprecated
         // trigger 是"武装/命中锚点之后"的二次闸门，刻意不入 depends_tags/depends_items，
         // 因此不会污染 candidate_ids 的 tag·item 倒排；它只由 Frontier::gate 单独求值。
         n.trigger = parse_trigger(raw, "trigger");
+
+        // v5：主线片段门控字段（additive，缺省空串/false，不影响旧剧本）
+        n.segment = opt_str(raw, "segment");
+        n.location = opt_str(raw, "location");
+        n.npc = opt_str(raw, "npc");
+        n.segment_lock_map = raw.value("segment_lock_map", false);
+        // v6：节点级时间代价（分钟）。-1 = 按 world_clock.json 规则推导（同场景 5 / 换幕 30）；
+        //     作者可写 time_cost: 480 表示「这一节点过去了半天」（如 睡去→次日清晨）。
+        n.time_cost = raw.value("time_cost", -1);
+
+        // v5.1：NPC 内联支线字段（additive，缺省 auto=true/on_exit=""，不影响旧剧本）
+        n.auto_match = raw.value("auto", true);
+        n.on_exit    = opt_str(raw, "on_exit");
 
         return n;
     }
@@ -412,7 +495,7 @@ private:
     }
 
     // v4：解析 trigger 对象（武装/锚点后的二次闸门）。
-    // 与 early_trigger/late_recover 同构，但**不**写入 deps（避免污染候选倒排）。
+    // v4 二次闸门，独立于其它条件，但**不**写入 deps（避免污染候选倒排）。
     static TriggerCondition parse_trigger(const Json& raw, const char* key) {
         TriggerCondition tc;
         if (!raw.contains(key) || !raw[key].is_object()) return tc;
@@ -422,6 +505,11 @@ private:
         tc.min_step = t.value("min_step", 0);
         tc.require_node = opt_str(t, "require_node");
         tc.required_phase = opt_str(t, "required_phase");
+        tc.violation_count = t.value("violation_count", 0);
+        tc.min_world_minutes = t.value("min_world_minutes", -1);
+        tc.max_world_minutes = t.value("max_world_minutes", -1);
+        tc.require_chains = opt_strs(t, "require_chains");
+        tc.require_chains_any = opt_strs(t, "require_chains_any");
         return tc;
     }
 

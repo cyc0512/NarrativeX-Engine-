@@ -26,12 +26,13 @@ enum class NodeKind {
     Fallback,     // 兜底闲聊，防死锁
 };
 
-// v4：节点三分类。与 NodeKind（演出形态/优先级桶）正交。
-//   - Fixed     固定节点：剧情的固定支架，时间线线性推进，绝不被移动。
-//   - Dynamic   动态节点：需先"到过"init_after 锚点才武装（时间线闸门，天然禁止回退），
-//               武装后还需满足 trigger 二次闸门才进入 Frontier。
-//   - Preposable 可前置节点：从动态节点分化出来的稀缺类型，仅当 current_node 命中
-//               insert_at 显式锚点时才允许插入当前时间线，随后同样受 trigger 约束。
+// 1201 重订：节点三分类 = 链/树的「准入方式」，由链入口携带、链内继承但不参与判定。
+// 三种类型以世界时钟基准 T0（世界分钟）切成一条完整轴线：
+//   - Fixed       固定链：仅在 T0（或 T0 时间窗）触发；窗口过去后该链作废，不再复用。
+//   - Dynamic     动态链：T0 及之后满足条件即触发；未触发的链进「库」待命，之后随时可触发。
+//   - Preposable  可前置链：T0 之前的任意时刻满足条件即可插入；到点后不再前置。
+// 判定轴是世界时钟（GameState::world_minutes），不再是节点锚点。
+// 注意：type 只写在链/树入口节点上；链内节点虽保留该字段，但一律不参与准入判定。
 enum class NodeType {
     Fixed,
     Dynamic,
@@ -74,6 +75,10 @@ inline const char* kind_name(NodeKind k) noexcept {
 struct OptionDef {
     std::string text;
     NodeId next;
+    // v7：作者显式指定「点这个选项后时间前进多少分钟」；-1 = 沿用 world_clock 规则。
+    // 节点级 time_cost 是「进入目标节点」的代价，这里是「玩家选了哪条路」的代价，
+    // 两者冲突时选项级优先（更贴近玩家动作）。
+    int advance_minutes = -1;
 };
 
 struct RedeemVariant {
@@ -86,7 +91,8 @@ struct Effects {
     std::vector<ItemId> add_items, remove_items;
     double affinity_delta = 0.0;
     std::string set_phase;              
-    std::string summary_hint;           
+    std::string summary_hint;
+    int violation_delta = 0;              // 进入该节点时 violation_count 增量（脚本确定性违规）
 };
 
 struct IntentHint {
@@ -105,6 +111,14 @@ struct TriggerCondition {
     int min_step = 0;               // 时间线游标门槛 (seq 必须 >= min_step)
     NodeId require_node = "";       // 必须曾经去过的节点
     std::string required_phase = "";// 必须处于的阶段 (如 "night")
+    int violation_count = 0;    // 要求 st.violation_count >= 此值（0 表示不考核）
+    int min_world_minutes = -1; // 绝对世界时钟下限；-1=不考核
+    int max_world_minutes = -1; // 绝对世界时钟上限；-1=不考核
+
+    // 1201 重订：链完成标记依赖。替代此前散落的 require_node 硬编码跳转。
+    // 链写完尾端标记 <chain_id>.done，树写各支 <chain_id>.<branch>。
+    std::vector<std::string> require_chains;      // 必须全部完成
+    std::vector<std::string> require_chains_any;  // 只需完成其中之一
 };
 
 struct NodeSpec {
@@ -113,7 +127,9 @@ struct NodeSpec {
     bool terminal = false;
 
     std::string narrator, npc_text, npc_state, hint;
-    std::string speaker = "木子因";   // 该节点 npc_text 的说话人：木子因/老板/客户/广播…
+    std::string speaker = "木子因";   // 逻辑说话人：木子因/老板/客户/经理…（进 prompt / 立绘 / 门控）
+    std::string speaker_display;      // 仅 UI 名牌显示名；空则回退 speaker。不进 prompt。
+    std::string portrait_expr;        // 节点强制立绘表情/服装变体（如 school），空则按标签派生
     std::vector<OptionDef> options;
     NodeId default_next, fallback_next;
 
@@ -147,22 +163,56 @@ struct NodeSpec {
     Effects effects;
     IntentHint intent;
 
-    // 👇 新增：动态调度的两个核心字段
-    TriggerCondition early_trigger; // 提前接入条件
-    TriggerCondition late_recover;  // 过去重归条件
 
-    // 👇 v4：节点类型三分类 + 时间线 + 触发/锚点模型
-    //  type：Fixed / Dynamic / Preposable（见上方 enum 注释）。
-    //  timeline：时间线序号，用于作者编排顺序与"禁止回退"校验；
-    //            固定节点必填且 >0，动态/可前置节点缺省为 0（其推进由锚点/触发驱动）。
-    //  init_after：动态节点初始化锚点；只有玩家"到过"该节点（时间线已越过）才武装。
-    //  insert_at：可前置节点的显式锚点列表；仅当 current_node 命中其一才允许插入。
-    //  trigger：武装/锚点就位后的二次触发闸门（标签/阶段/节点/步数），与 requires 正交。
+    // 👇 1201 重订：链/树结构 + 世界时钟 T0 准入模型
+    //  ntype：准入方式，只由链/树入口声明；链内节点继承但不参与判定。
+    //  t0：该链/树的基准世界分钟。三类节点的差异 = 相对 t0 的时间关系：
+    //      fixed       → world_minutes ∈ [t0, t0+fixed_window]，过期作废
+    //      dynamic     → world_minutes >= t0
+    //      preposable  → world_minutes < t0
+    //      -1 = 不设基准（旧剧本/普通节点，行为退化为固定链且无窗口）
+    //  fixed_window：固定链的有效窗口（分钟），-1=仅当刻（<= 同一时刻容差）。
+    //  chain_id：所属链/树 id；空串=不属于任何链（普通节点）。
+    //  chain_role：入口 "entry" / 链内 "step" / 尾端 "tail"，空串=普通节点。
+    //  tail_mark：尾端节点写入的完成标记（如 "seg_school_faint.done"）；
+    //             树的不同分支尾端写各自标记，故"走完树"= 走了哪一支。
+    //  timeline：作者编排顺序，仅用于 lint 与展示，不再驱动调度。
+    //  init_after / insert_at：已废弃（deprecated），仅保留字段兼容旧 JSON 解析；
+    //                         所有判定层已改为读 t0 + world_minutes。
     NodeType ntype = NodeType::Fixed;
+    int t0 = -1;
+    int fixed_window = -1;
+    std::string chain_id;
+    std::string chain_role;
+    std::string tail_mark;
     Seq timeline = 0;
-    NodeId init_after = "";
-    std::vector<NodeId> insert_at;
+    NodeId init_after = "";      // deprecated
+    std::vector<NodeId> insert_at;  // deprecated
     TriggerCondition trigger;
+
+    // ---- v5：主线片段门控（2026-11-27，与时间解耦）----
+    //  segment：所属片段 id（同一段内多个节点共享，如 "seg_home_arrival"）。空串=普通节点，行为与旧版一致。
+    //  location：进入该节点要求玩家当前所在地 id（对应 map_locations.json，如 "home"/"xuanwu_lake"）。
+    //            空串=不检查地点。门控只作用于片段起点/段内节点，由 Frontier::gate 判定。
+    //  npc：片段入口要求正在对话的 NPC（如 "木子因"）。空串=不检查 NPC。
+    //  segment_lock_map：片段进行中是否锁住地图（作者裁定；默认 false，设 true 时 UI 点击地图弹提示）。
+    // 注：这些字段全部 additive，缺省不改变任何旧剧本行为；主线推进仍走既有漏斗/白名单，
+    //     只是在 Frontier::gate 多一道"地点 + NPC"硬闸， timelines 仅用于 lint，不再驱动顺序。
+    std::string segment;
+    std::string location;
+    std::string npc;
+    bool segment_lock_map = false;
+    // v6：节点级时间代价（分钟）；-1 = 由编排层按世界时钟规则推导（同场景 / 换幕）。
+    int time_cost = -1;
+
+    // ---- v5.1：NPC 内联支线（2026-11-27）----
+    //  auto_match：是否参与文本过滤漏斗的自动匹配。默认 true（旧行为）。
+    //              由 world_npcs.json 合并进来的支线节点一律 false：只能被显式 reroute 进入，
+    //              防止玩家在自由探索时随口一句被 L2 匹配进"少女求拍照"这类支线。
+    //  on_exit：演完后的去向标记。当前只有 "explore"：回到抵达页（自由探索态）。
+    //           空串=按普通节点的 next/default_next 继续。
+    bool auto_match = true;
+    std::string on_exit;
 
     // ---- 判定 helper ------------------------------------------------------
     int bucket() const noexcept { return bucket_of(kind); }
@@ -193,6 +243,18 @@ inline bool trigger_satisfied(const TriggerCondition& tc, const GameState& st) {
     if (st.seq < tc.min_step) return false;
     if (!tc.require_node.empty() && st.visited.count(tc.require_node) == 0) return false;
     if (!tc.required_phase.empty() && st.phase != tc.required_phase) return false;
+    if (tc.violation_count > 0 && st.violation_count < tc.violation_count) return false;
+    if (tc.min_world_minutes >= 0 && st.world_minutes < tc.min_world_minutes) return false;
+    if (tc.max_world_minutes >= 0 && st.world_minutes > tc.max_world_minutes) return false;
+    // 1201：链完成标记（写入 st.tags，命名空间 chain_done:<mark>）
+    for (const auto& c : tc.require_chains)
+        if (!st.has_tag("chain_done:" + c)) return false;
+    if (!tc.require_chains_any.empty()) {
+        bool any = false;
+        for (const auto& c : tc.require_chains_any)
+            if (st.has_tag("chain_done:" + c)) { any = true; break; }
+        if (!any) return false;
+    }
     return true;
 }
 
@@ -204,11 +266,44 @@ public:
     std::unordered_map<NodeId, NodeSpec> nodes;
     std::vector<std::string> phases;   
 
+    // v5.1：地图解锁锚点 timeline。story 顶层 map_unlock_after 指向的节点 timeline；
+    // 0 = 不设开局锁。当前节点 timeline 小于该值时，地图按钮锁定。
+    Seq map_unlock_seq = 0;
+
     void put(NodeSpec n) { nodes[n.id] = std::move(n); }
 
     const NodeSpec* find(const NodeId& id) const {
         auto it = nodes.find(id);
         return it == nodes.end() ? nullptr : &it->second;
+    }
+
+    // 1201：有效时间线位置改用 t0（世界分钟）派生，不再是节点锚点。
+    // 仍返回 Seq 以兼容既有 lint / UI 展示；值为 t0（若设置），否则回退 timeline。
+    Seq effectiveTimeline(const NodeId& id) const {
+        const NodeSpec* n = find(id);
+        if (!n) return 0;
+        if (n->t0 >= 0) return static_cast<Seq>(n->t0);
+        return n->timeline;
+    }
+
+    // 1201：链/树索引。入口唯一，尾端可多个（树的不同分支）。
+    std::unordered_map<std::string, NodeId> entry_by_chain;
+    std::unordered_map<std::string, std::vector<NodeId>> tails_by_chain;
+    std::unordered_set<std::string> chain_ids;
+
+    void finalize_chains() {
+        entry_by_chain.clear();
+        tails_by_chain.clear();
+        chain_ids.clear();
+        for (const auto& kv : nodes) {
+            const NodeSpec& n = kv.second;
+            if (n.chain_id.empty()) continue;
+            chain_ids.insert(n.chain_id);
+            if (n.chain_role == "entry") entry_by_chain[n.chain_id] = n.id;
+            if (n.chain_role == "tail") tails_by_chain[n.chain_id].push_back(n.id);
+        }
+        for (auto& kv : tails_by_chain)
+            std::sort(kv.second.begin(), kv.second.end());
     }
 
     int phase_index_of(const std::string& p) const {
@@ -238,6 +333,10 @@ public:
             if (!n.fallback_next.empty()) out.insert(n.fallback_next);
             index.neighbors[id] = std::move(out);
 
+            // v5.1：支线节点只走显式 reroute，不登记进自动匹配索引
+            // （neighbors 已写入，供合法性校验；always/by_tag/by_item 一律不留）
+            if (!n.auto_match) continue;
+
             auto dt = depends_tags.find(id);
             auto di = depends_items.find(id);
             bool has_dep = (dt != depends_tags.end() && !dt->second.empty())
@@ -255,7 +354,7 @@ public:
 
     // 👈 收敛候选集（修复"剧情乱"）：不再把 index.always（所有无 requires 依赖的节点）
     //    在每一步全局召回。候选仅限：当前节点的出边(neighbors) + 已满足的 tag/item 依赖节点。
-    //    隐藏/动态节点由 EngineAdapter 的 early_trigger 扫描独立拉取，不走此处全局平铺。
+    //    动态/可前置节点由 Frontier::gate 统一裁决（v4），不走此处全局平铺。
     std::vector<NodeId> candidate_ids(const std::unordered_set<TagId>& tags,
                                       const std::unordered_set<ItemId>& items,
                                       const NodeId& current) const {

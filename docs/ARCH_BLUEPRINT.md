@@ -1,5 +1,7 @@
 # FS / NarrativeX 架构蓝图 · 现状盘点
 
+> ⚠️ **时效警告（2026-11-23）**：本文是 v1.5 历史盘点，早于 v4 三分类节点收敛与 `early_trigger` / `late_recover` 全量废除。文中所有 `early_trigger` / `late_recover` / `emergent` / 21 节点口径均已过时，**答辩与对外演示请勿引用本文**；以 `engine/include/nx/*.hpp`、`src/EngineAdapter.cpp` 与 `data/story_v1_home.json` 为准。v1.6 升级待办。
+
 > **版本**：v1.5 · 2026-11-11（v1.0 盘点 → v1.1 阶段 A 清理 → v1.2 Python 层移除 → v1.3 阶段 D 验证闭环 → v1.4 Qt 界面美化 + 确认 Ubuntu 单一开发环境 → **v1.5 长剧本压测 / 标签持久化 / 隐藏节点权重归一**）
 > **数据源**：Ubuntu `~/fs`，最后一轮生产改动 `src/EngineAdapter.cpp` 2026-11-09 21:11
 > **清理后状态**：死代码/取证产物已删除或归档，Python 验证层整体移除，仓库体积已明显收敛；**生产链路一行未改**。
@@ -508,3 +510,25 @@ v1.2 起以本文件为现行规范入口（README 文档入口表已切换）�
 - `data/save.db`：`player_save` 仍 **6 行 / 6 个存档名**，未被测试污染。
 - Python 层：**0**（`*.py` / `*.pyc` 仍为 0）；`verify_all.sh` 三步纯 C++。
 - 本轮允许修改的文件仅 `data/story_v2.json`、`engine/tests/test_core.cpp`、`docs/ARCH_BLUEPRINT.md`；未 `git commit`。
+
+---
+
+## 8. v5 架构重订（2026-12-01）· 链/树模型与世界时钟 T0 准入
+
+**用户裁定**：节点定义太模糊，重订为「链 / 树 + 三类入口」模型，替换 v4 的节点锚点语义。
+
+### 8.1 核心变更
+- 剧情单元 = 链（无分支，单尾）或树（有分支，多尾各写标记）；一次不可中断的演出事务。
+- 三类节点 = 链入口的准入方式，以世界时钟 T0 切分轴线：
+  `fixed`=T0 当刻/窗口内，过期作废；`dynamic`=T0 及之后，未触发进库；`preposable`=T0 之前可插入。
+- 废弃 `init_after` / `insert_at`（剧本实际未使用，零破坏）；候选池只放链入口，链内 step/tail 不参与独立准入。
+- 链尾写完成标记 `chain_done:<mark>`，关联链用 `trigger.require_chains(_any)` 声明依赖，取代散落的 16 处 reroute 硬编码。
+
+### 8.2 时间语义澄清
+- 链内每一步**照常计时**（选项 advance_minutes > 节点 time_cost > 同场景 +5 / 换幕 +30）。
+- 链锁定的是「跳转」而非「时间」：进链后不能触发其他节点，只能走到尾端。地点锁独立可选。
+
+### 8.3 验证
+- `make fs fs_terminal -j2` 零警告；verify_all 11/11；FS_TIME_PROBE 时间链 7 节点完整、校服立绘正确、
+  链尾标记 `chain_done:seg_school_faint.done` 写入存档 state_json.tags。
+- 规范见 `docs/STORY_SCHEMA_v5_CHAIN.md`。

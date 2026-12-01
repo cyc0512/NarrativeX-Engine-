@@ -58,6 +58,8 @@ struct Candidate {
     int bucket = 0;
     Score score = 0.0;
     std::unordered_map<std::string, double> parts;   // 各因子分值，用于调试
+    std::string description;                 // v4：意图描述，供 L2 路由器做语义选择
+    std::vector<std::string> examples;       // v4：典型玩家话术示例
 
     std::string explain() const {
         std::string s = "[" + id + "] bucket=" + std::to_string(bucket)
@@ -70,8 +72,11 @@ struct Candidate {
 // 被拦截的原因。debug 输出时按原因分组，一眼看出缺哪个条件。
 enum class BlockReason {
     Ok, Terminal, Future, Expired, Phase, Consumed, Cooldown, Requires, GroupLocked,
-    Unarmed,   // v4：动态节点尚未到过 init_after 锚点（未武装）
-    Trigger    // v4：已武装/已命中锚点，但二次触发条件（标签/阶段/节点）未满足
+    Unarmed,      // 1201：动态链入口尚未到 T0（未到点）
+    Trigger,      // 二次触发条件（标签/阶段/链完成标记）未满足
+    Location,     // 主线片段节点要求玩家当前所在地/对话 NPC 与声明一致
+    ChainExpired, // 1201：固定链 T0 窗口已过去，作废不再复用
+    ChainWindow   // 1201：可前置链已过 T0，不再前置；动态链未到 T0
 };
 
 inline const char* block_reason_name(BlockReason r) noexcept {
@@ -87,6 +92,9 @@ inline const char* block_reason_name(BlockReason r) noexcept {
         case BlockReason::GroupLocked: return "group_locked";
         case BlockReason::Unarmed:     return "unarmed";
         case BlockReason::Trigger:     return "trigger";
+        case BlockReason::Location:    return "location";
+        case BlockReason::ChainExpired: return "chain_expired";
+        case BlockReason::ChainWindow:  return "chain_window";
     }
     return "unknown";
 }
@@ -101,6 +109,9 @@ public:
     BlockReason gate(const Catalog& cat, const GameState& st, const NodeId& id) const {
         const NodeSpec* n = cat.find(id);
         if (n == nullptr) return BlockReason::Requires;
+        // v5.1：支线节点（auto=false）不进候选池，只能由编排层显式 reroute 进入。
+        // 放在最前面的成本最低，也避免支线节点被 requires/phase 等条件误判后混入短名单。
+        if (!n->auto_match) return BlockReason::GroupLocked;
         if (n->terminal) return BlockReason::Terminal;
         if (st.seq < n->min_step) return BlockReason::Future;
         if (st.seq > n->max_step) return BlockReason::Expired;     // 永久失效
@@ -114,24 +125,38 @@ public:
         EvalContext ctx = make_ctx(st);
         if (!n->requires_fn(ctx)) return BlockReason::Requires;
 
-        // ---- v4 节点类型闸门 ----
-        // 动态节点：必须先"到过"init_after 锚点才算武装（时间线闸门，天然禁止回退），
-        // 武装后还需满足 trigger 二次闸门才进入 Frontier。
-        if (n->ntype == NodeType::Dynamic) {
-            if (!n->init_after.empty() && st.visited.count(n->init_after) == 0)
-                return BlockReason::Unarmed;
-            if (!trigger_satisfied(n->trigger, st))
-                return BlockReason::Trigger;
+        // ---- 1201 链/树准入闸门（世界时钟 T0）----
+        // 链内节点（step/tail）不参与独立准入：它们由入口触发后顺延抵达，
+        // 玩家在链内被锁定，不能触发其他节点，因此这里一律直通。
+        if (n->chain_role == "step" || n->chain_role == "tail")
+            return BlockReason::Ok;
+
+        // 只有链入口（或不属于任何链的普通节点）才按 ntype + t0 判定。
+        // 普通节点（chain_id 空）沿用旧行为：不设 t0 时视为固定链当刻可用。
+        const int t0 = n->t0;
+        if (t0 >= 0) {
+            if (n->ntype == NodeType::Fixed) {
+                // 固定链：T0（或 T0 时间窗）内可触发，过期作废。
+                const int window = n->fixed_window;
+                const int hi = (window >= 0) ? (t0 + window) : t0;
+                if (st.world_minutes > hi) return BlockReason::ChainExpired;
+                if (st.world_minutes < t0) return BlockReason::ChainWindow;
+            } else if (n->ntype == NodeType::Dynamic) {
+                // 动态链：T0 及之后可触发，未触发进库待命。
+                if (st.world_minutes < t0) return BlockReason::Unarmed;
+            } else if (n->ntype == NodeType::Preposable) {
+                // 可前置链：T0 之前可插入；到点后不再前置。
+                if (st.world_minutes >= t0) return BlockReason::ChainWindow;
+            }
         }
-        // 可前置节点：仅当 current_node 命中 insert_at 显式锚点才允许插入当前时间线，
-        // 命中锚点后同样需满足 trigger 二次闸门。
-        if (n->ntype == NodeType::Preposable) {
-            bool anchored = false;
-            for (const auto& a : n->insert_at) if (a == st.current_node) { anchored = true; break; }
-            if (!anchored) return BlockReason::GroupLocked;
-            if (!trigger_satisfied(n->trigger, st))
-                return BlockReason::Trigger;
-        }
+        if (!trigger_satisfied(n->trigger, st))
+            return BlockReason::Trigger;
+        // ---- v5 主线片段地点门控（与时间解耦）----
+        // 节点声明了 location 时，玩家当前所在地必须一致才允许进入候选。
+        // 缺省空串的旧节点完全不受影响；NPC 门控由编排层结合"正在对话的 NPC"裁定，
+        // 不放在这里——gate 只看 GameState，拿不到对话上下文。
+        if (!n->location.empty() && st.location != n->location)
+            return BlockReason::Location;
         return BlockReason::Ok;
     }
 
@@ -142,6 +167,8 @@ public:
         Candidate c;
         c.id = id;
         c.bucket = n.bucket();
+        c.description = n.intent.description;
+        c.examples = n.intent.examples;
 
         auto add = [&c](const char* k, double v) { c.parts[k] = v; };
 
@@ -218,13 +245,15 @@ public:
         for (const auto& p : st.pending)
             if (cat.find(p.node_id) != nullptr) cand.push_back(p.node_id);
 
-        // v4：所有动态 / 可前置节点都纳入候选池，由 gate() 统一裁决是否武装
-        // （init_after 已到）/ 命中锚点（insert_at 包含 current）/ trigger 满足。
-        // 这样 debug_frontier 能完整展示这些节点的拦截原因（unarmed / group_locked /
-        // trigger），而非让它们"凭空消失"；固定节点仍走既有的 neighbors / 依赖倒排通道。
+        // 1201：只把链入口纳入全局候选池，由 gate() 按世界时钟 T0 裁决。
+        // 链内节点（step/tail）绝不进入候选池——它们只能由入口顺延抵达，
+        // 这样从数据结构上保证「链内不可跳跃、不可被其他节点打断」。
+        for (const auto& kv : cat.entry_by_chain)
+            cand.push_back(kv.second);
+        // 不属于任何链、但带 t0 的动态/可前置节点（迁移期兼容）也纳入。
         for (const auto& kv : cat.nodes) {
             const NodeSpec& m = kv.second;
-            if (m.ntype == NodeType::Dynamic || m.ntype == NodeType::Preposable)
+            if (m.chain_id.empty() && m.t0 >= 0 && m.ntype != NodeType::Fixed)
                 cand.push_back(m.id);
         }
 
@@ -270,6 +299,8 @@ public:
             Candidate c;
             c.id = fb.front();
             c.bucket = cat.find(c.id)->bucket();
+            c.description = cat.find(c.id)->intent.description;
+            c.examples = cat.find(c.id)->intent.examples;
             c.score = -999.0;
             c.parts["fallback"] = -999.0;
             view.items.push_back(c);
