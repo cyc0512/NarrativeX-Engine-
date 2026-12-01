@@ -185,6 +185,10 @@ struct NodeSpec {
     std::string chain_id;
     std::string chain_role;
     std::string tail_mark;
+    // time_triggered：该链入口是否由世界时钟主动触发（进 checkTimeTriggers 扫描）。
+    // 只有声明 true 的链才会"到点自动弹"；其余链由 C++ 硬编码（旷工/失业）或
+    // 选项（夜晚）驱动，避免被时间扫描抢先触发。
+    bool time_triggered = false;
     Seq timeline = 0;
     NodeId init_after = "";      // deprecated
     std::vector<NodeId> insert_at;  // deprecated
@@ -299,8 +303,10 @@ public:
             const NodeSpec& n = kv.second;
             if (n.chain_id.empty()) continue;
             chain_ids.insert(n.chain_id);
-            if (n.chain_role == "entry") entry_by_chain[n.chain_id] = n.id;
-            if (n.chain_role == "tail") tails_by_chain[n.chain_id].push_back(n.id);
+            if (n.chain_role == "entry" || n.chain_role == "single")
+                entry_by_chain[n.chain_id] = n.id;
+            if (n.chain_role == "tail" || n.chain_role == "single")
+                tails_by_chain[n.chain_id].push_back(n.id);
         }
         for (auto& kv : tails_by_chain)
             std::sort(kv.second.begin(), kv.second.end());

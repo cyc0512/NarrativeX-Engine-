@@ -753,9 +753,10 @@ bool EngineAdapter::checkTimeTriggers() {
     std::vector<std::pair<int, std::string>> due;
     for (const auto& kv : catalog_->nodes) {
         const nx::NodeSpec& n = kv.second;
-        // 1201：只有链入口能被时间触发；链内节点（step/tail）不得独立激活。
+        // 1201：只有显式声明 time_triggered=true 的链入口才进时间扫描。
+        // 链内节点（step/tail）与受控链（旷工/失业/公司/夜晚）不得被时间抢先触发。
+        if (!n.time_triggered) continue;
         if (n.chain_role == "step" || n.chain_role == "tail") continue;
-        if (n.chain_id.empty() && n.t0 < 0 && n.trigger.min_world_minutes < 0) continue;
         const int at = (n.t0 >= 0) ? n.t0 : n.trigger.min_world_minutes;
         if (at < 0 || wm < at) continue;
         if (n.trigger.max_world_minutes >= 0 && wm > n.trigger.max_world_minutes) continue;
@@ -1299,7 +1300,8 @@ void EngineAdapter::pushHistory(const std::string& u, const std::string& r) {
 // 因此"走完一棵树"是"走了哪一支"而非布尔值。关联链入口用
 // trigger.require_chains(_any) 声明依赖，Frontier 统一裁决。
 void EngineAdapter::markChainCompleteIfTail(const nx::NodeSpec* node) {
-    if (!node || node->chain_role != "tail" || node->tail_mark.empty()) return;
+    if (!node || (node->chain_role != "tail" && node->chain_role != "single")
+        || node->tail_mark.empty()) return;
     const std::string mark = "chain_done:" + node->tail_mark;
     if (all_tags_.count(mark)) return;
     std::lock_guard<std::mutex> g(stateMutex_);

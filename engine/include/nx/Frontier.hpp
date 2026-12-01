@@ -130,6 +130,7 @@ public:
         // 玩家在链内被锁定，不能触发其他节点，因此这里一律直通。
         if (n->chain_role == "step" || n->chain_role == "tail")
             return BlockReason::Ok;
+        // single = 入口即尾端，仍走下方的 T0 准入判定，不直通。
 
         // 只有链入口（或不属于任何链的普通节点）才按 ntype + t0 判定。
         // 普通节点（chain_id 空）沿用旧行为：不设 t0 时视为固定链当刻可用。

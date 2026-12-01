@@ -634,7 +634,8 @@
       "chain_id": "seg_school_faint",
       "chain_role": "entry",
       "t0": 1200,
-      "_comment_1201": "动态链入口：T0=1200（10/27 12:00），到点未触发则进库待命"
+      "_comment_1201": "动态链入口：T0=1200（10/27 12:00），到点未触发则进库待命",
+      "time_triggered": true
     },
     "n_school_arrive": {
       "type": "fixed",
@@ -941,7 +942,12 @@
       "intent": {
         "description": "公司主线入口：经理消息之后，玩家主动来到公司才开启的下一段。"
       },
-      "_note": "v7a：经理消息后选公司触发；正文由作者 1128 给定，演完回公司抵达页。"
+      "_note": "v7a：经理消息后选公司触发；正文由作者 1128 给定，演完回公司抵达页。",
+      "chain_id": "seg_company_resume",
+      "chain_role": "single",
+      "tail_mark": "seg_company_resume.done",
+      "t0": -1,
+      "_comment_1201": "公司入口是地点触发的单节点链，不设 T0 基准，避免进时间触发扫描"
     },
     "n_mgr_absence_warn1": {
       "type": "dynamic",
@@ -953,7 +959,8 @@
       "auto": false,
       "init_after": "n_manager_msg",
       "trigger": {
-        "require_node": "n_manager_msg"
+        "require_node": "n_manager_msg",
+        "min_world_minutes": 1080
       },
       "speaker": "",
       "background": "office",
@@ -979,7 +986,10 @@
           "text": "接着玩",
           "next": "n_absence_continue"
         }
-      ]
+      ],
+      "chain_id": "seg_absence_warn1",
+      "chain_role": "entry",
+      "t0": 1080
     },
     "n_absence_return_company": {
       "type": "dynamic",
@@ -1003,7 +1013,10 @@
       "intent": {
         "description": "旷工预警选项：返回公司（UI  traversed 到 company 并进入主线入口）。"
       },
-      "on_exit": "company"
+      "on_exit": "company",
+      "chain_id": "seg_absence_warn1",
+      "chain_role": "tail",
+      "tail_mark": "seg_absence_warn1.return"
     },
     "n_absence_continue": {
       "type": "dynamic",
@@ -1027,7 +1040,10 @@
       "intent": {
         "description": "旷工预警选项：接着玩（UI 回到被打断前的页面）。"
       },
-      "on_exit": "resume"
+      "on_exit": "resume",
+      "chain_id": "seg_absence_warn1",
+      "chain_role": "tail",
+      "tail_mark": "seg_absence_warn1.continue"
     },
     "n_mgr_absence_warn2": {
       "type": "dynamic",
@@ -1039,7 +1055,12 @@
       "auto": false,
       "init_after": "n_manager_msg",
       "trigger": {
-        "require_node": "n_manager_msg"
+        "require_node": "n_manager_msg",
+        "min_world_minutes": 2520,
+        "require_chains_any": [
+          "seg_absence_warn1.return",
+          "seg_absence_warn1.continue"
+        ]
       },
       "speaker": "",
       "background": "office",
@@ -1059,13 +1080,16 @@
       "options": [
         {
           "text": "返回公司",
-          "next": "n_absence_return_company"
+          "next": "n_absence_return_company_w2"
         },
         {
           "text": "接着玩",
-          "next": "n_absence_continue"
+          "next": "n_absence_continue_w2"
         }
-      ]
+      ],
+      "chain_id": "seg_absence_warn2",
+      "chain_role": "entry",
+      "t0": 2520
     },
     "n_fired_notice": {
       "type": "dynamic",
@@ -1077,7 +1101,12 @@
       "auto": false,
       "init_after": "n_mgr_absence_warn2",
       "trigger": {
-        "require_node": "n_mgr_absence_warn2"
+        "require_node": "n_mgr_absence_warn2",
+        "min_world_minutes": 2520,
+        "require_chains_any": [
+          "seg_absence_warn2.return",
+          "seg_absence_warn2.continue"
+        ]
       },
       "speaker": "",
       "background": "office",
@@ -1094,7 +1123,10 @@
           "fired"
         ]
       },
-      "default_next": "n_lin_fired_msg"
+      "default_next": "n_lin_fired_msg",
+      "chain_id": "seg_fired",
+      "chain_role": "entry",
+      "t0": 2520
     },
     "n_lin_fired_msg": {
       "type": "fixed",
@@ -1115,7 +1147,10 @@
           "lin_fired_msg_sent"
         ]
       },
-      "on_exit": "resume"
+      "on_exit": "resume",
+      "chain_id": "seg_fired",
+      "chain_role": "tail",
+      "tail_mark": "seg_fired.done"
     },
     "n_home_after_fired": {
       "type": "fixed",
@@ -1143,7 +1178,16 @@
           "next": "n_unemployment_confess"
         }
       ],
-      "_note": "v7b：只由 checkAbsenceWarnings 在「已触发林如夕短信 + 17:00–06:30 回家」时显式 reroute，不挂地点入口。"
+      "_note": "v7b：只由 checkAbsenceWarnings 在「已触发林如夕短信 + 17:00–06:30 回家」时显式 reroute，不挂地点入口。",
+      "chain_id": "seg_home_reunion",
+      "chain_role": "entry",
+      "t0": 1020,
+      "trigger": {
+        "min_world_minutes": 1020,
+        "require_chains": [
+          "seg_fired.done"
+        ]
+      }
     },
     "n_unemployment_confess": {
       "type": "fixed",
@@ -1160,7 +1204,10 @@
       },
       "intent": {
         "description": "失业结局：向妹妹说出被辞退的经过，她抱住你，让你好好睡一觉。"
-      }
+      },
+      "chain_id": "seg_home_reunion",
+      "chain_role": "tail",
+      "tail_mark": "seg_home_reunion.done"
     },
     "n_night_room": {
       "type": "fixed",
@@ -1182,7 +1229,10 @@
           "text": "（睁开眼）",
           "next": "n_morning_room"
         }
-      ]
+      ],
+      "chain_id": "seg_night",
+      "chain_role": "entry",
+      "t0": 1200
     },
     "n_morning_room": {
       "type": "fixed",
@@ -1204,7 +1254,9 @@
           "text": "打开地图",
           "next": "n_open_map"
         }
-      ]
+      ],
+      "chain_id": "seg_night",
+      "chain_role": "step"
     },
     "n_open_map": {
       "type": "fixed",
@@ -1220,8 +1272,118 @@
       },
       "intent": {
         "description": "打开地图，进入自由探索。"
-      }
+      },
+      "chain_id": "seg_night",
+      "chain_role": "tail",
+      "tail_mark": "seg_night.done"
+    },
+    "n_absence_return_company_w1": {
+      "type": "dynamic",
+      "kind": "scene",
+      "timeline": 0,
+      "segment": "seg_n_absence_return_company",
+      "location": "",
+      "npc": "",
+      "auto": false,
+      "init_after": "n_manager_msg",
+      "trigger": {
+        "require_node": "n_manager_msg"
+      },
+      "speaker": "",
+      "background": "street_return",
+      "presentation": {
+        "narrator": "",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "旷工预警选项：返回公司（UI  traversed 到 company 并进入主线入口）。"
+      },
+      "on_exit": "company",
+      "_comment_1201": "从共享出口拆出，归属旷工预警w1"
+    },
+    "n_absence_return_company_w2": {
+      "type": "dynamic",
+      "kind": "scene",
+      "timeline": 0,
+      "segment": "seg_n_absence_return_company",
+      "location": "",
+      "npc": "",
+      "auto": false,
+      "init_after": "n_manager_msg",
+      "trigger": {
+        "require_node": "n_manager_msg"
+      },
+      "speaker": "",
+      "background": "street_return",
+      "presentation": {
+        "narrator": "",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "旷工预警选项：返回公司（UI  traversed 到 company 并进入主线入口）。"
+      },
+      "on_exit": "company",
+      "_comment_1201": "从共享出口拆出，归属旷工预警w2",
+      "chain_id": "seg_absence_warn2",
+      "chain_role": "tail",
+      "tail_mark": "seg_absence_warn2.return"
+    },
+    "n_absence_continue_w1": {
+      "type": "dynamic",
+      "kind": "scene",
+      "timeline": 0,
+      "segment": "seg_n_absence_continue",
+      "location": "",
+      "npc": "",
+      "auto": false,
+      "init_after": "n_manager_msg",
+      "trigger": {
+        "require_node": "n_manager_msg"
+      },
+      "speaker": "",
+      "background": "street_return",
+      "presentation": {
+        "narrator": "",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "旷工预警选项：接着玩（UI 回到被打断前的页面）。"
+      },
+      "on_exit": "resume",
+      "_comment_1201": "从共享出口拆出，归属旷工预警w1"
+    },
+    "n_absence_continue_w2": {
+      "type": "dynamic",
+      "kind": "scene",
+      "timeline": 0,
+      "segment": "seg_n_absence_continue",
+      "location": "",
+      "npc": "",
+      "auto": false,
+      "init_after": "n_manager_msg",
+      "trigger": {
+        "require_node": "n_manager_msg"
+      },
+      "speaker": "",
+      "background": "street_return",
+      "presentation": {
+        "narrator": "",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "旷工预警选项：接着玩（UI 回到被打断前的页面）。"
+      },
+      "on_exit": "resume",
+      "_comment_1201": "从共享出口拆出，归属旷工预警w2",
+      "chain_id": "seg_absence_warn2",
+      "chain_role": "tail",
+      "tail_mark": "seg_absence_warn2.continue"
     }
   },
-  "_comment_1201": "1201 架构重订：三类节点以世界时钟 T0 划分（fixed=当刻/过期作废, dynamic=T0及之后/进库待命, preposable=T0之前）；链/树以 chain_id 标注，入口 chain_role=entry、链内 step、尾端 tail+tail_mark；关联链用 trigger.require_chains 声明依赖。init_after/insert_at 已废弃。"
+  "_comment_1201": "1201 架构重订：三类节点以世界时钟 T0 划分（fixed=当刻/过期作废, dynamic=T0及之后/进库待命, preposable=T0之前）；链/树以 chain_id 标注，入口 chain_role=entry、链内 step、尾端 tail+tail_mark；关联链用 trigger.require_chains 声明依赖。init_after/insert_at 已废弃。",
+  "_comment_chains_v5": "1201 链/树清单：seg_school_faint(时间链), seg_night(夜晚链), seg_absence_warn1/warn2(旷工预警树), seg_fired(离职公告链), seg_home_reunion(失业结局链), seg_company_resume(公司单节点入口)。C++ checkAbsenceWarnings 硬编码触发点保留，trigger 为 v5 可读取证声明。"
 }

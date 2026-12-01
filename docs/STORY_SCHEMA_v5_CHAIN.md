@@ -94,3 +94,33 @@
 | `StoryLoader.hpp` | 解析新字段；lint 改为链结构校验；`finalize_chains()` |
 | `Frontier.hpp` | 删除锚点闸门；链内节点直通、入口按 T0 判定；候选池只放入口；新增 `ChainExpired/ChainWindow` |
 | `EngineAdapter.cpp` | `markChainCompleteIfTail()` 在尾端写完成标记；`checkTimeTriggers()` 只认链入口 |
+
+
+
+## 7. 受控链 vs 时间主动触发链（time_triggered）
+
+链入口有两种触发来源，必须区分，否则会互相抢触发：
+
+- **时间主动链**（`time_triggered: true`）：由 `checkTimeTriggers()` 按世界时钟到点主动弹入。
+  目前只有 `seg_school_faint`（T0=1200）。
+- **受控链**（`time_triggered` 缺省 false）：由 C++ 硬编码（旷工/失业链 `checkAbsenceWarnings()`）
+  或剧情选项（夜晚链由 `n_manager_msg` 的选项进入）驱动。它们可以带 t0 / trigger 作声明，
+  但**不进时间扫描**，避免被提前抢先触发。
+
+## 8. 全链清单（2026-12-01 迁移完成）
+
+| 链 id | 结构 | 入口 | 触发方式 | 尾端标记 |
+|---|---|---|---|---|
+| `seg_school_faint` | 链 | n_school_faint_msg | 时间主动 t0=1200 | `seg_school_faint.done` |
+| `seg_night` | 链 | n_night_room | 选项（经理消息后, +320min） | `seg_night.done` |
+| `seg_absence_warn1` | 树 | n_mgr_absence_warn1 | C++ 旷工 wm=1080 | `.return` / `.continue` |
+| `seg_absence_warn2` | 树 | n_mgr_absence_warn2 | C++ 旷工 wm=2520 | `.return` / `.continue` |
+| `seg_fired` | 链 | n_fired_notice | C++ 离职, 依赖 warn2 完成 | `seg_fired.done` |
+| `seg_home_reunion` | 链 | n_home_after_fired | C++ 回家时段, 依赖 fired 完成 | `seg_home_reunion.done` |
+| `seg_company_resume` | 单节点链(single) | n_company_resume | 地点 company + require_node | `seg_company_resume.done` |
+
+**共享出口拆分**：旷工预警1/2 原先共用 `n_absence_return_company` / `n_absence_continue`
+两个空出口节点（无台词，纯跳转）。因一个节点只能归属一条链，已拆成 w1/w2 副本，
+各自作为对应预警树的尾端。
+
+**单节点链**：`chain_role:"single"` 表示入口即尾端（如公司入口），自身写尾端标记。

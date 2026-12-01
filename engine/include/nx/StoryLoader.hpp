@@ -278,12 +278,14 @@ public:
                 if (n.ntype == NodeType::Fixed && n.fixed_window < -1)
                     errs.push_back("固定链入口 " + n.id + " 的 fixed_window 非法");
             }
-            if (n.chain_role == "tail" && n.tail_mark.empty())
+            if ((n.chain_role == "tail" || n.chain_role == "single") && n.tail_mark.empty())
                 errs.push_back("链尾 " + n.id + " 缺少 tail_mark（完成标记）");
-            if (!n.tail_mark.empty() && n.chain_role != "tail")
-                errs.push_back("节点 " + n.id + " 声明 tail_mark 但 chain_role 不是 tail");
+            if (!n.tail_mark.empty() && n.chain_role != "tail" && n.chain_role != "single")
+                errs.push_back("节点 " + n.id + " 声明 tail_mark 但 chain_role 不是 tail/single");
+            if (n.chain_role == "single" && !n.options.empty())
+                errs.push_back("单节点链 " + n.id + " 不应有 options（single 表示入口即尾端）");
             if (!n.chain_id.empty() && n.chain_role.empty())
-                errs.push_back("节点 " + n.id + " 声明 chain_id 但缺少 chain_role(entry/step/tail)");
+                errs.push_back("节点 " + n.id + " 声明 chain_id 但缺少 chain_role(entry/step/tail/single)");
             // 禁止回退：任何节点（含固定骨架）都不得指向时间线更早的非结局节点。
             // 固定骨架是静态链 / 二叉链（不动）；动态 / 可前置节点挂在其分支上可自由向前分叉，
             // 但整图（骨架 + 挂载）一律不得倒流回更早时间线——这是"剧情不紊乱"的硬保证。
@@ -454,6 +456,7 @@ private:
         n.chain_id = opt_str(raw, "chain_id");
         n.chain_role = opt_str(raw, "chain_role");
         n.tail_mark = opt_str(raw, "tail_mark");
+        n.time_triggered = raw.value("time_triggered", false);
         n.init_after = opt_str(raw, "init_after");   // deprecated
         n.insert_at = opt_strs(raw, "insert_at");    // deprecated
         // trigger 是"武装/命中锚点之后"的二次闸门，刻意不入 depends_tags/depends_items，
