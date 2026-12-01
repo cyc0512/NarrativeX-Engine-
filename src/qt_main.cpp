@@ -1416,7 +1416,7 @@ int main(int argc, char *argv[]) {
 
     if (!qEnvironmentVariableIsEmpty("FS_TIME_PROBE")) {
         engine.createNewPlayer("timeprobe");
-        engine.advanceWorldMinutes(1320);   // 10/26 18:00 -> 10/27 12:00
+        engine.advanceWorldMinutes(1080);   // 10/26 18:00 -> 10/27 12:00
         engine.checkTimeTriggers();
         auto poutTime = [](const std::string& k, const std::string& v) {
             std::cout << "[time] " << k << " = " << v << std::endl;

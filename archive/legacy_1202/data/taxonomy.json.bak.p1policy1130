@@ -1,0 +1,27 @@
+{
+  "_comment": "P0 探针用受控词表。仅用于探针判定与风险闸，不覆盖 tags.json 的作者文案。",
+  "version": 1,
+  "namespaces": {
+    "emotion": {
+      "base": ["neutral", "happy", "sad", "angry", "fear", "surprise", "disgust", "anticipation", "trust", "unknown"],
+      "positive": ["excited", "amused", "grateful", "affectionate", "proud", "hopeful", "relieved", "calm", "curious", "playful", "flirty", "shy", "impressed", "nostalgic"],
+      "negative": ["annoyed", "frustrated", "irritated", "furious", "disappointed", "lonely", "grieving", "regretful", "anxious", "nervous", "worried", "afraid", "terrified", "disgusted", "contemptuous", "jealous", "embarrassed", "ashamed", "guilty", "bored", "tired", "indifferent", "desperate", "overwhelmed"],
+      "mixed": ["ambivalent", "bittersweet", "conflicted", "mixed", "suspicious", "confused", "skeptical", "interested"]
+    },
+    "style": ["serious", "humorous", "sarcastic", "ironic", "mocking", "teasing", "passive_aggressive", "aggressive", "polite", "rude", "formal", "casual", "dramatic", "concise", "verbose", "ambiguous", "whispering", "shouting", "unknown"],
+    "intent": {
+      "primary": ["greeting", "farewell", "thanks", "apology", "ask", "request", "trade", "quest_action", "express_emotion", "conflict", "test_system", "other"],
+      "secondary": ["ask_info", "ask_location", "ask_task", "ask_item", "ask_person", "complain", "provoke", "insult", "threaten", "accept_quest", "decline_quest", "confirm", "deny", "request_help", "persuade", "comfort", "chat", "roleplay", "flirt", "brag", "tease", "protest", "jailbreak", "self_harm"]
+    },
+    "risk": ["normal", "profanity", "insult", "harassment", "hate", "violence_threat", "self_harm", "suicide", "sexual", "minor_risk", "illegal", "privacy", "personal_data", "prompt_injection", "spam", "advertising", "other_risk"],
+    "risk_level": ["none", "low", "medium", "high", "critical"],
+    "npc_emotion": ["neutral", "calm", "warm", "friendly", "happy", "amused", "grateful", "sympathetic", "concerned", "worried", "afraid", "angry", "annoyed", "stern", "cold", "disgusted", "contemptuous", "sad", "embarrassed", "surprised", "confused", "playful", "flirty", "formal", "guarded", "tired", "unknown"],
+    "strategy": ["soothe", "empathize", "validate", "explain", "advise", "deflect", "refuse", "warn", "deescalate", "scold_controlled", "mock_controlled", "ask_back", "comfort", "set_boundary", "end_conversation", "call_help", "silence", "fallback"],
+    "expression": ["neutral_face", "smile", "grin", "frown", "glare", "raise_brow", "soften_eyes", "look_away", "wide_eyes", "wince"],
+    "gesture": ["nod", "shake_head", "cross_arms", "sigh", "shrug", "step_back", "lean_forward", "point", "clench_fist", "hand_over_item"],
+    "tts": ["low_calm", "warm_soft", "excited", "cold_flat", "nervous", "sad_slow", "angry_controlled", "humorous", "whisper", "formal"],
+    "target": ["npc", "player", "other_npc", "world", "system", "self", "unknown"],
+    "probe_type": ["emotion_clarify", "intent_clarify", "mixed_resolve", "sarcasm_check", "target_clarify", "slot_fill", "safety_check", "key_node_confirm"],
+    "archetype": ["寡言务实", "热情圆滑", "严厉权威", "温柔共情", "警觉话少", "神秘莫测"]
+  }
+}

@@ -717,16 +717,16 @@ bool EngineAdapter::checkAbsenceWarnings() {
     if (st.visited.count("n_manager_msg") == 0) return false;
     if (all_tags_.count("company_visited_after_msg")) return false;
 
-    // 起点 2026-10-26 18:00。次日 10:00 = 1200 分钟；第三日 10:00 = 2640 分钟。
+    // 起点 2026-10-26 18:00。次日 10:00 = 960 分钟；第三日 10:00 = 2400 分钟。
     // 时间只在玩家动作后流动，因此「第一次越过闸门」就是玩家看到短信的时机。
     const int wm = st.world_minutes;
     std::string target, mark;
-    if (wm >= 1200 && !all_tags_.count("mgr_warn1_sent")) {
+    if (wm >= 960 && !all_tags_.count("mgr_warn1_sent")) {
         target = "n_mgr_absence_warn1"; mark = "mgr_warn1_sent";
-    } else if (wm >= 2640 && all_tags_.count("mgr_warn1_sent")
+    } else if (wm >= 2400 && all_tags_.count("mgr_warn1_sent")
                && !all_tags_.count("mgr_warn2_sent")) {
         target = "n_mgr_absence_warn2"; mark = "mgr_warn2_sent";
-    } else if (wm >= 2640 && all_tags_.count("mgr_warn2_sent")
+    } else if (wm >= 2400 && all_tags_.count("mgr_warn2_sent")
                && !all_tags_.count("fired")) {
         // 两次预警都发过、仍没去公司 → 离职公告（第三次日 10:00 之后）
         target = "n_fired_notice"; mark = "fired";
@@ -2790,6 +2790,23 @@ static bool isNoMealNeed(const std::string& input) {
     return hasAnyWord(compactInput(input), kWords);
 }
 
+// 1202 走出校门固定树：医院意向 / 强烈坚持。
+// 说明：先判"强烈坚持"再判普通医院意向，因为"不行，必须去医院"两者都含。
+static bool isHospitalIntent(const std::string& input) {
+    static const std::vector<std::string> kWords = {
+        "医院", "就医", "看病", "检查", "医务室", "挂水", "输液", "打针", "门诊"
+    };
+    return hasAnyWord(compactInput(input), kWords);
+}
+static bool isStrongRefuse(const std::string& input) {
+    static const std::vector<std::string> kWords = {
+        "不行", "不可以", "不能", "必须去", "一定要", "偏要", "非去不可", "不去不行",
+        "再去医院", "还是去医院", "得去医院", "就要去"
+    };
+    // 在固定2里再次提"医院"即视为强烈要求（她已经回避过一次）。
+    return hasAnyWord(compactInput(input), kWords) || isHospitalIntent(input);
+}
+
 bool EngineAdapter::checkDollFacts(const std::string& userInput) {
     // 2026-11-17 用户裁定：确定性判定，三项全对才放行，不再依赖 LLM。
     // 2026-11-26 用户裁定统一背景：收养时8岁、如今18岁读高三、至今十年。
@@ -3338,6 +3355,35 @@ StepResult EngineAdapter::step(const std::string& input) {
         tr.to_node = target;
         tr.layer = "Meal_Branch";
         std::cout << "【木子因消息】" << (trip ? "出差叮嘱" : "等哥哥回来") << " -> " << target << "\n";
+    }
+
+    // 1g. 走出校门（固定树入口）：关心/安慰/其它 -> 固定1；明确"去医院" -> 固定2。
+    //     默认走固定1（认不准走普通台词，不强制分支），避免玩家自由输入卡死。
+    if (!isNumeric && !internalAdvance && tr.from_node == "n_school_walk_out" && !input.empty()) {
+        const bool hospital = isHospitalIntent(input);
+        const nx::NodeId target = hospital ? "n_school_hospital_talk" : "n_school_care_hand";
+        {
+            std::lock_guard<std::mutex> g(stateMutex_);
+            engine_->reroute(target);
+        }
+        keyBranchRouted = true;
+        tr.to_node = target;
+        tr.layer = hospital ? "Hospital_Branch" : "Care_Branch";
+        std::cout << "【走出校门】" << (hospital ? "提到医院" : "关心/常规") << " -> " << target << "\n";
+    }
+
+    // 1h. 固定2（她回避就医）：强烈要求"不行/再去医院" -> 固定4；妥协/同意/其它 -> 固定3。
+    if (!isNumeric && !internalAdvance && tr.from_node == "n_school_hospital_talk" && !input.empty()) {
+        const bool insist = isStrongRefuse(input);
+        const nx::NodeId target = insist ? "n_school_insist" : "n_school_give_in";
+        {
+            std::lock_guard<std::mutex> g(stateMutex_);
+            engine_->reroute(target);
+        }
+        keyBranchRouted = true;
+        tr.to_node = target;
+        tr.layer = insist ? "Insist_Branch" : "GiveIn_Branch";
+        std::cout << "【就医分歧】" << (insist ? "强烈坚持" : "妥协") << " -> " << target << "\n";
     }
 
     // 2. 标签判定（按当前说话人归类）

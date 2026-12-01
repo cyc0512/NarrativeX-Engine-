@@ -629,7 +629,7 @@
       "auto": false,
       "once": true,
       "trigger": {
-        "min_world_minutes": 1320
+        "min_world_minutes": 1080
       },
       "speaker": "徐老师",
       "background": "school_corridor",
@@ -653,10 +653,10 @@
       ],
       "chain_id": "seg_school_faint",
       "chain_role": "entry",
-      "t0": 1320,
-      "_comment_1201": "动态链入口：T0=1200（10/27 12:00），到点未触发则进库待命",
+      "t0": 1080,
+      "_comment_1201": "T0=1080（10/27 12:00），到点未触发则进库待命",
       "time_triggered": true,
-      "_comment_1202": "固定节点链入口：T0=1320（10/27 12:00），time_triggered 到点触发"
+      "_comment_1202": "固定节点链入口：T0=1080（10/27 12:00，起点18:00）；time_triggered 到点触发"
     },
     "n_school_arrive": {
       "type": "fixed",
@@ -785,19 +785,169 @@
       "timeline": 0,
       "speaker": "",
       "background": "school",
-      "on_exit": "map",
       "presentation": {
         "narrator": "",
         "npc_text": "",
         "speaker": ""
       },
       "intent": {
-        "description": "校医室段落收束，回到地图自由探索。"
+        "description": "校医室段落收束，衔接到走出校门的固定节点树。"
       },
       "chain_id": "seg_school_faint",
       "chain_role": "tail",
       "tail_mark": "seg_school_faint.done",
-      "_comment_1201": "链尾：演出到达即写 chain_done:seg_school_faint.done，供关联链依赖"
+      "_comment_1201": "链尾：演出到达即写 chain_done:seg_school_faint.done，供关联链依赖",
+      "options": [
+        {
+          "text": "（走出校门）",
+          "next": "n_school_walk_out",
+          "advance_minutes": 65
+        }
+      ],
+      "_note_1202": "seg_school_faint.done 仍写入；出口改接 seg_school_exit 固定树（不回地图）"
+    },
+    "n_school_walk_out": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 0,
+      "segment": "seg_school_exit",
+      "location": "",
+      "npc": "",
+      "auto": false,
+      "once": true,
+      "speaker": "",
+      "background": "school",
+      "presentation": {
+        "narrator": "【旁白】：走出校门，木子因依偎在你的肩膀，低着头不知在想些什么。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "走出校门；玩家可选回家，或自由说话。关心/安慰走固定1；明确提到去医院走固定2。",
+        "must_freeform": true
+      },
+      "options": [
+        {
+          "text": "回家吧，今天好好休息。",
+          "next": "n_school_care_hand"
+        }
+      ],
+      "trigger": {
+        "require_chains": [
+          "seg_school_faint.done"
+        ]
+      },
+      "chain_id": "seg_school_exit",
+      "chain_role": "entry",
+      "t0": 1200,
+      "_note": "1202 作者给定固定树入口；t0=14:00 仅声明，实际由 n_school_beat_end 出口衔接，不参与时间扫描。自由输入由 must_freeform 提供（不写成剧本选项）。"
+    },
+    "n_school_care_hand": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 0,
+      "speaker": "",
+      "background": "school",
+      "presentation": {
+        "narrator": "【旁白】：你握着木子因的手，心中泛起心疼。\n【旁白】：她的指节细得只能摸到棱角分明的指骨，纤细的胳膊不见血色。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "玩家选择陪她回家/说了关心安慰的话；你心疼地握着她的手。固定1，无条件接固定3。"
+      },
+      "default_next": "n_school_give_in",
+      "chain_id": "seg_school_exit",
+      "chain_role": "step"
+    },
+    "n_school_hospital_talk": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 0,
+      "speaker": "木子因",
+      "background": "school",
+      "presentation": {
+        "narrator": "【旁白】：木子因将头埋进你的胸口，眼神微微闪躲。",
+        "npc_text": "都是小问题，没关系的…",
+        "speaker": "木子因",
+        "portrait_expr": "school",
+        "npc_state": "她将头埋在你胸口，眼神闪躲，不愿再提医院。"
+      },
+      "intent": {
+        "description": "玩家提到去医院；她回避。玩家可妥协（选项1/同意）走固定3，或坚持（不行/再提医院）走固定4。"
+      },
+      "options": [
+        {
+          "text": "好吧。",
+          "next": "n_school_give_in"
+        }
+      ],
+      "chain_id": "seg_school_exit",
+      "chain_role": "step"
+    },
+    "n_school_give_in": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 0,
+      "speaker": "木子因",
+      "background": "school",
+      "presentation": {
+        "narrator": "",
+        "npc_text": "嗯…哥哥，你也别太辛苦自己。\n今晚做糖醋排骨和西红柿牛肉，顺路的话正好买一点食材。",
+        "speaker": "木子因",
+        "portrait_expr": "school"
+      },
+      "intent": {
+        "description": "玩家妥协；她松了口气，张罗晚饭。树尾之一：走安抚支。"
+      },
+      "chain_id": "seg_school_exit",
+      "chain_role": "tail",
+      "tail_mark": "seg_school_exit.calm",
+      "on_exit": "map"
+    },
+    "n_school_insist": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 0,
+      "speaker": "木子因",
+      "background": "school",
+      "presentation": {
+        "narrator": "【旁白】：木子因本就苍白的脸色更加虚弱，她拼命地摇着头，你从未见她如此激烈地反抗过。",
+        "npc_text": "哥哥…求你了，我不想去…",
+        "speaker": "木子因",
+        "portrait_expr": "school",
+        "npc_state": "她脸色苍白，拼命摇头，激烈地反抗。"
+      },
+      "intent": {
+        "description": "玩家强烈要求去医院；她激烈反抗。选项1后接固定5。"
+      },
+      "options": [
+        {
+          "text": "没事…我们不去了，我们回家。",
+          "next": "n_school_back_off"
+        }
+      ],
+      "chain_id": "seg_school_exit",
+      "chain_role": "step"
+    },
+    "n_school_back_off": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 0,
+      "speaker": "",
+      "background": "school",
+      "presentation": {
+        "narrator": "【我】：算了…那种消毒水和潮湿的气味她一直都不喜欢。\n【我】：之后有时间托人打听一下吧。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "玩家放弃送医；心里盘算另找人打听。树尾之二：走依她支。"
+      },
+      "chain_id": "seg_school_exit",
+      "chain_role": "tail",
+      "tail_mark": "seg_school_exit.reluctant",
+      "on_exit": "map"
     },
     "fallback": {
       "type": "fixed",
@@ -981,7 +1131,7 @@
       "init_after": "n_manager_msg",
       "trigger": {
         "require_node": "n_manager_msg",
-        "min_world_minutes": 1200
+        "min_world_minutes": 960
       },
       "speaker": "",
       "background": "office",
@@ -1010,7 +1160,7 @@
       ],
       "chain_id": "seg_absence_warn1",
       "chain_role": "entry",
-      "t0": 1200
+      "t0": 960
     },
     "n_absence_return_company": {
       "type": "dynamic",
@@ -1077,7 +1227,7 @@
       "init_after": "n_manager_msg",
       "trigger": {
         "require_node": "n_manager_msg",
-        "min_world_minutes": 2640,
+        "min_world_minutes": 2400,
         "require_chains_any": [
           "seg_absence_warn1.return",
           "seg_absence_warn1.continue"
@@ -1110,7 +1260,7 @@
       ],
       "chain_id": "seg_absence_warn2",
       "chain_role": "entry",
-      "t0": 2640
+      "t0": 2400
     },
     "n_fired_notice": {
       "type": "dynamic",
@@ -1123,7 +1273,7 @@
       "init_after": "n_mgr_absence_warn2",
       "trigger": {
         "require_node": "n_mgr_absence_warn2",
-        "min_world_minutes": 2640,
+        "min_world_minutes": 2400,
         "require_chains_any": [
           "seg_absence_warn2.return",
           "seg_absence_warn2.continue"
@@ -1147,7 +1297,7 @@
       "default_next": "n_lin_fired_msg",
       "chain_id": "seg_fired",
       "chain_role": "entry",
-      "t0": 2640
+      "t0": 2400
     },
     "n_lin_fired_msg": {
       "type": "fixed",

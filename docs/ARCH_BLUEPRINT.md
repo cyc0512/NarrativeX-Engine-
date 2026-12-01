@@ -542,3 +542,14 @@ v1.2 起以本文件为现行规范入口（README 文档入口表已切换）�
   不再显示「你与……搭上话」；`greetings` 词库在 `data/world_npcs.json`。
 - 验证：`make fs fs_terminal -j2` 零警告；verify_all 11/11；
   FS_TIME_PROBE 在新起点下学校链 7 节点完整、校服立绘正确；真实存档 md5 前后一致。
+
+
+### 8.5 2026-12-02 追加：走出校门固定树 + 时间基线修正 + 备份归档
+- 学校链尾接固定节点树 `seg_school_exit`（6 节点，双尾 calm/reluctant），
+  三个自由输入分支用 `isHospitalIntent()` / `isStrongRefuse()` 确定性路由；
+  时间从校医室 12:55 经 +65min 落到 14:00。
+- 修正世界时钟绝对阈值：起点 18:00 下 10:00=960 / 12:00=1080 / 14:00=1200 / 第三日10:00=2400。
+- 老版本备份归档：235 个 `.bak*` 从 src/engine/data/docs/assets 移入 `archive/legacy_1202/`，
+  其中 154 个代码备份首行加 `// [ARCHIVED 2026-12-02]` 作废标记；源码目录零残留，构建不受影响。
+- 验证：make fs fs_terminal 零警告；verify_all 11/11；5 条分支探针全部命中预期尾标记；
+  真实存档 md5 前后一致。

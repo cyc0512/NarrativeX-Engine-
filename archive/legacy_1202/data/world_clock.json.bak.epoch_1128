@@ -1,0 +1,70 @@
+{
+  "_comment": "世界时钟（背景层，2026-11-27）。口径：时间用来营造“世界在流动”的现实感，不作为玩家需要计算的资源，因此 UI 只显示日期/钟点/时段，不显示剩余时间或“赶不上”的代价提示。存档里存的是相对 epoch 的累计分钟数 world_minutes（0 = 起点），改起点只改这里。推进点只有三处：节点推进（step）、地点移动（travelTo，按图上直线距离）、显式等待（advanceWorldMinutes）。",
+  "epoch": {
+    "date": "2026-10-26",
+    "clock": "06:30"
+  },
+  "cost": {
+    "_comment": "min_per_km=10 即步行 6km/h；node_same_scene 用于同一场景内连续对话节点，node_scene_change 用于换幕/跨场景（presentation 背景或 segment 变化）。",
+    "min_per_km": 10,
+    "node_same_scene": 5,
+    "node_scene_change": 30
+  },
+  "map": {
+    "_comment": "km_per_width = 底图宽度对应的真实公里数，用于把归一化坐标换算成路程；aspect = 底图 高/宽（2880x1920）。改底图尺寸时同步改这里。",
+    "km_per_width": 15.0,
+    "aspect": 0.6667
+  },
+  "dayparts": [
+    {
+      "id": "early_morning",
+      "label": "凌晨",
+      "from": "00:00",
+      "to": "05:00",
+      "window": "night"
+    },
+    {
+      "id": "morning",
+      "label": "早晨",
+      "from": "05:00",
+      "to": "08:00",
+      "window": "morning"
+    },
+    {
+      "id": "noon",
+      "label": "中午",
+      "from": "08:00",
+      "to": "11:00",
+      "window": "day"
+    },
+    {
+      "id": "afternoon",
+      "label": "午后",
+      "from": "11:00",
+      "to": "14:00",
+      "window": "day"
+    },
+    {
+      "id": "pm",
+      "label": "下午",
+      "from": "14:00",
+      "to": "17:00",
+      "window": "day"
+    },
+    {
+      "id": "dusk",
+      "label": "傍晚",
+      "from": "17:00",
+      "to": "19:00",
+      "window": "dusk"
+    },
+    {
+      "id": "night",
+      "label": "深夜",
+      "from": "19:00",
+      "to": "00:00",
+      "window": "evening"
+    }
+  ],
+  "_dayparts_note": "label 是给玩家看的 7 档时段（UI 只显示 label）；window 是给 NPC 时间窗与背景图用的 5 档映射（morning/day/dusk/evening/night），两者分开，互不污染。"
+}

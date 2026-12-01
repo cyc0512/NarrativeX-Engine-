@@ -1,0 +1,953 @@
+{
+  "_comment": "世界 NPC 池（实验版）。只放背景人物，不含木子因/林如夕/经理等主线角色。按地点、时间窗口、可见性与稀有度抽取；不写主线节点、不改剧情走向。带 story 的人可直接在抵达页进入 1~2 句短交互，是后续隐藏支线的挂点。",
+  "version": 1,
+  "max_spawn": 3,
+  "npcs": [
+    {
+      "id": "neighbor_aunt",
+      "name": "邻居阿姨",
+      "role": "邻居",
+      "locations": [
+        "home"
+      ],
+      "time_windows": [
+        "morning",
+        "day",
+        "evening"
+      ],
+      "rarity": 1.0,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "小顾回来啦？今天饭挺香。",
+        "你家妹妹又在窗边看书呢。"
+      ],
+      "events": []
+    },
+    {
+      "id": "courier",
+      "name": "快递员",
+      "role": "快递员",
+      "locations": [
+        "home",
+        "company"
+      ],
+      "time_windows": [
+        "day",
+        "evening"
+      ],
+      "rarity": 1.2,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "您好，有您的快递。",
+        "这个点正好在附近，签一下吧。"
+      ],
+      "events": []
+    },
+    {
+      "id": "building_student",
+      "name": "同楼学生",
+      "role": "学生",
+      "locations": [
+        "home"
+      ],
+      "time_windows": [
+        "morning",
+        "evening",
+        "night"
+      ],
+      "rarity": 1.0,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "哥，你下班啦？",
+        "我刚上完晚自习，楼道灯又坏了。"
+      ],
+      "events": []
+    },
+    {
+      "id": "xuanwu_student",
+      "name": "背书的学生",
+      "role": "学生",
+      "locations": [
+        "xuanwu_lake"
+      ],
+      "time_windows": [
+        "morning",
+        "day"
+      ],
+      "rarity": 1.0,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "同学，你也来湖边背书吗？",
+        "这片荷叶开得挺好。"
+      ],
+      "events": [
+        "evt_lotus_note"
+      ]
+    },
+    {
+      "id": "xuanwu_girl",
+      "name": "年轻少女",
+      "role": "游客",
+      "locations": [
+        "xuanwu_lake"
+      ],
+      "time_windows": [
+        "day",
+        "dusk"
+      ],
+      "rarity": 0.9,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "好美的湖面，像画一样。"
+      ],
+      "events": [],
+      "story": {
+        "entry": "entry",
+        "nodes": {
+          "entry": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "年轻少女",
+              "narrator": "少女挽起头发，背靠湖面冲着手机摆了个用手托脸的手势。\n\n她的目光正巧与你对视，冲着你摇了摇手。",
+              "npc_text": "好美的湖面，像画一样。\n\n哥哥，能麻烦你帮我拍一张照吗？就在这个位置就可以。"
+            },
+            "intent": {
+              "description": "少女请你帮忙拍照",
+              "keywords": [
+                "好",
+                "可以",
+                "没问题",
+                "行",
+                "帮你",
+                "拍",
+                "来吧"
+              ]
+            },
+            "options": [
+              {
+                "text": "好",
+                "next": "shoot"
+              },
+              {
+                "text": "有别的事",
+                "next": "exit_refuse"
+              }
+            ]
+          },
+          "shoot": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "年轻少女",
+              "narrator": "你平常没少给妹妹当人形自拍杆，对构图的把控十分熟练。\n\n你切了不同调光给少女拍摄了数组照片，随后将手机交还给她。",
+              "npc_text": "相机可以抬高一点，对面的高楼大厦也超级取景！"
+            },
+            "default_next": "exit_done"
+          },
+          "exit_done": {
+            "type": "fixed",
+            "kind": "scene",
+            "on_exit": "explore",
+            "presentation": {
+              "speaker": "年轻少女",
+              "narrator": "少女翻着相册，笑得眼睛弯起来。",
+              "npc_text": "哇塞！小哥，你拍照技术比我爸好上太多了吧！！这也太出片了！！"
+            }
+          },
+          "exit_refuse": {
+            "type": "fixed",
+            "kind": "scene",
+            "on_exit": "explore",
+            "presentation": {
+              "speaker": "年轻少女",
+              "narrator": "少女愣了一下，随即把手机收回去，笑了笑。",
+              "npc_text": "那……好吧，不好意思打扰你了。"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "xuanwu_painter",
+      "name": "写生的老人",
+      "role": "画家",
+      "locations": [
+        "xuanwu_lake"
+      ],
+      "time_windows": [
+        "morning",
+        "day"
+      ],
+      "rarity": 0.8,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "年轻人，站这儿能看见整片湖。",
+        "荷叶要画得淡，别抢了水色。"
+      ],
+      "events": []
+    },
+    {
+      "id": "xuanwu_tourist",
+      "name": "外地游客",
+      "role": "游客",
+      "locations": [
+        "xuanwu_lake",
+        "zijin_mountain",
+        "qixia_mountain"
+      ],
+      "time_windows": [
+        "day",
+        "evening"
+      ],
+      "rarity": 1.4,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "请问这边是玄武门吗？",
+        "南京的秋天真好看。"
+      ],
+      "events": []
+    },
+    {
+      "id": "lotus_keeper",
+      "name": "荷塘管理员",
+      "role": "管理员",
+      "locations": [
+        "xuanwu_lake"
+      ],
+      "time_windows": [
+        "morning",
+        "day"
+      ],
+      "rarity": 0.6,
+      "once_per_day": true,
+      "visible_after": "n2_rain",
+      "lines": [
+        "别摘荷叶，让它长着。",
+        "今年花开得早，怪不得人都来看。"
+      ],
+      "events": [
+        "evt_lotus_note"
+      ]
+    },
+    {
+      "id": "company_reception",
+      "name": "前台同事",
+      "role": "职员",
+      "locations": [
+        "company"
+      ],
+      "time_windows": [
+        "morning",
+        "day"
+      ],
+      "rarity": 1.0,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "前辈早，会议室已经开了。",
+        "这份签收单麻烦您签一下。"
+      ],
+      "events": []
+    },
+    {
+      "id": "company_intern",
+      "name": "实习生",
+      "role": "实习生",
+      "locations": [
+        "company"
+      ],
+      "time_windows": [
+        "day",
+        "evening"
+      ],
+      "rarity": 1.2,
+      "once_per_day": true,
+      "visible_after": "n_morning_subway",
+      "lines": [
+        "前辈，这个表格到底怎么对齐啊？",
+        "我好像又把文件发错群了。"
+      ],
+      "events": [
+        "evt_overtime_report"
+      ]
+    },
+    {
+      "id": "company_guard",
+      "name": "保安",
+      "role": "保安",
+      "locations": [
+        "company"
+      ],
+      "time_windows": [
+        "morning",
+        "day",
+        "evening",
+        "night"
+      ],
+      "rarity": 1.0,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "回来啦，今天门禁卡忘带了？",
+        "地下车库那边正在修。"
+      ],
+      "events": []
+    },
+    {
+      "id": "zijin_hiker",
+      "name": "登山客",
+      "role": "登山客",
+      "locations": [
+        "zijin_mountain"
+      ],
+      "time_windows": [
+        "morning",
+        "day"
+      ],
+      "rarity": 1.0,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "上去还有一段路，带水了吗？",
+        "今天山风挺舒服。"
+      ],
+      "events": []
+    },
+    {
+      "id": "qixia_photographer",
+      "name": "摄影爱好者",
+      "role": "摄影师",
+      "locations": [
+        "qixia_mountain"
+      ],
+      "time_windows": [
+        "morning",
+        "day"
+      ],
+      "rarity": 0.8,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "枫叶再红一点就完美了。",
+        "你站那儿别动，光线正好。"
+      ],
+      "events": [
+        "evt_qixia_photo"
+      ]
+    },
+    {
+      "id": "qixia_vendor",
+      "name": "枫叶摊主",
+      "role": "摊主",
+      "locations": [
+        "qixia_mountain"
+      ],
+      "time_windows": [
+        "day",
+        "evening"
+      ],
+      "rarity": 0.7,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "枫叶书签要不要？自己做的。",
+        "这个季节游客多，热闹。"
+      ],
+      "events": []
+    },
+    {
+      "id": "xuanwu_worker",
+      "name": "中年工衣男人",
+      "role": "工人",
+      "locations": [
+        "xuanwu_lake"
+      ],
+      "time_windows": [
+        "day",
+        "dusk"
+      ],
+      "rarity": 0.7,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "小伙子，借个火。"
+      ],
+      "events": [],
+      "story": {
+        "entry": "entry",
+        "nodes": {
+          "entry": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "中年工衣男人",
+              "narrator": "一个穿深蓝工装的男人蹲在堤岸的台阶上，指间夹着半截烟，烟灰长得快要掉下来。\n\n他没抬头，只把烟朝你的方向晃了晃。",
+              "npc_text": "小伙子，借个火。"
+            },
+            "intent": {
+              "description": "与中年工衣男人说话：小伙子，借个火。"
+            },
+            "options": [
+              {
+                "text": "我不抽烟",
+                "next": "no_lighter"
+              },
+              {
+                "text": "（递过去打火机）",
+                "next": "give_light"
+              }
+            ]
+          },
+          "give_light": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "中年工衣男人",
+              "narrator": "他低头点着，把打火机在手里掂了掂才还给你，视线又落回水面。",
+              "npc_text": "谢了。"
+            },
+            "default_next": "exit_worker"
+          },
+          "no_lighter": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "中年工衣男人",
+              "narrator": "男人也不恼，把烟别回耳朵后面，笑了一下，眼角的褶子挤在一起。",
+              "npc_text": "也是，现在年轻人都不抽了。那你替我多看两眼这湖吧，我该回厂里了。"
+            },
+            "default_next": "exit_worker"
+          },
+          "exit_worker": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "中年工衣男人",
+              "narrator": "他拍了拍工装上的灰，顺着堤岸往西走远，背影跟岸边的护栏一样旧。",
+              "npc_text": "这水面看着平，底下浑着呢。"
+            },
+            "on_exit": "explore"
+          }
+        }
+      }
+    },
+    {
+      "id": "xuanwu_pink_girl",
+      "name": "粉衣小女孩",
+      "role": "小孩",
+      "locations": [
+        "xuanwu_lake"
+      ],
+      "time_windows": [
+        "morning",
+        "day"
+      ],
+      "rarity": 0.8,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "哥哥，你看见我的气球了吗？"
+      ],
+      "events": [],
+      "story": {
+        "entry": "entry",
+        "nodes": {
+          "entry": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "粉衣小女孩",
+              "narrator": "一个穿粉色外套的小女孩仰着头看你，眼睛红红的，手里攥着一截断掉的线。",
+              "npc_text": "哥哥，你看见我的气球了吗？红色的，上面画着一只黄鸭子。"
+            },
+            "intent": {
+              "description": "与粉衣小女孩说话：哥哥，你看见我的气球了吗？红色的，上面画着一只黄鸭子。"
+            },
+            "options": [
+              {
+                "text": "我帮你找找",
+                "next": "help_find"
+              },
+              {
+                "text": "好像已经飞走了",
+                "next": "tell_gone"
+              }
+            ]
+          },
+          "help_find": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "粉衣小女孩",
+              "narrator": "你顺着她指的方向望过去，柳枝间果然卡着一团红，被风顶得一晃一晃。\n\n你踮起脚把它挑下来，线头上还沾着水。",
+              "npc_text": "在那儿！在那儿！谢谢哥哥！"
+            },
+            "default_next": "exit_pink"
+          },
+          "tell_gone": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "粉衣小女孩",
+              "narrator": "小女孩抿了抿嘴，没哭，只是把手里的断线一圈一圈绕在手指上。",
+              "npc_text": "那……那它是不是自己去看紫峰大厦了？"
+            },
+            "default_next": "exit_pink"
+          },
+          "exit_pink": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "粉衣小女孩",
+              "narrator": "她抱着那截断线往回跑，粉色的背影在堤岸的柳影里一闪一闪。",
+              "npc_text": "我要去告诉妈妈，气球自己出去玩啦！"
+            },
+            "on_exit": "explore"
+          }
+        }
+      }
+    },
+    {
+      "id": "xuanwu_sausage",
+      "name": "卖烤肠的小姐姐",
+      "role": "摊主",
+      "locations": [
+        "xuanwu_lake"
+      ],
+      "time_windows": [
+        "dusk",
+        "evening"
+      ],
+      "rarity": 0.75,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "烤肠要吗？刚出炉的。"
+      ],
+      "events": [],
+      "story": {
+        "entry": "entry",
+        "nodes": {
+          "entry": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "卖烤肠的小姐姐",
+              "narrator": "堤岸的路灯刚亮，一辆小推车挨着栏杆停着，铁板上的油花噼啪作响。\n\n系着围裙的女孩把夹子在铁板边一磕。",
+              "npc_text": "烤肠要吗？刚出炉的，甜辣都行。"
+            },
+            "intent": {
+              "description": "与卖烤肠的小姐姐说话：烤肠要吗？刚出炉的，甜辣都行。"
+            },
+            "options": [
+              {
+                "text": "来一根",
+                "next": "buy"
+              },
+              {
+                "text": "下次吧",
+                "next": "refuse"
+              }
+            ]
+          },
+          "buy": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "卖烤肠的小姐姐",
+              "narrator": "她夹起一根，在铁板边沿蹭掉多余的油，刷酱、撒粉，纸袋卷成筒递过来，动作一气呵成。",
+              "npc_text": "趁热吃，凉了就不脆了。"
+            },
+            "default_next": "exit_sausage"
+          },
+          "refuse": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "卖烤肠的小姐姐",
+              "narrator": "她把夹子放回铁板，又顺手翻了两根，油声重新响起来。",
+              "npc_text": "行，下次来早点，晚了就只剩皮了。"
+            },
+            "default_next": "exit_leave"
+          },
+          "exit_sausage": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "卖烤肠的小姐姐",
+              "narrator": "你咬下去，烫得直吸气，酱汁顺着木签往下淌；湖面上的风一阵一阵吹过来。",
+              "npc_text": "好吃吧？这酱是我自己调的，放了点橙皮。"
+            },
+            "on_exit": "explore"
+          },
+          "exit_leave": {
+            "type": "fixed",
+            "kind": "scene",
+            "presentation": {
+              "speaker": "卖烤肠的小姐姐",
+              "narrator": "你往前走了几步，身后又响起油花炸开的声音，混着湖水的腥气。",
+              "npc_text": "想吃了随时来啊，我天天在这儿。"
+            },
+            "on_exit": "explore"
+          }
+        }
+      }
+    },
+    {
+      "id": "gulou_tourist",
+      "name": "拍照的游客",
+      "role": "游客",
+      "locations": [
+        "gulou_tower"
+      ],
+      "time_windows": [
+        "day",
+        "dusk"
+      ],
+      "rarity": 0.9,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "这个角度能把整座塔都框进去吗？"
+      ],
+      "events": []
+    },
+    {
+      "id": "gulou_guard",
+      "name": "大堂保安",
+      "role": "保安",
+      "locations": [
+        "gulou_tower"
+      ],
+      "time_windows": [
+        "day",
+        "evening"
+      ],
+      "rarity": 0.8,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "观光层今天五点就不放了，改天早点来。"
+      ],
+      "events": []
+    },
+    {
+      "id": "street_singer",
+      "name": "驻唱的女孩",
+      "role": "歌手",
+      "locations": [
+        "street_1912"
+      ],
+      "time_windows": [
+        "dusk",
+        "evening",
+        "night"
+      ],
+      "rarity": 0.9,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "进来坐坐吗？今晚唱慢歌。"
+      ],
+      "events": []
+    },
+    {
+      "id": "street_barkeep",
+      "name": "酒吧老板",
+      "role": "店主",
+      "locations": [
+        "street_1912"
+      ],
+      "time_windows": [
+        "evening",
+        "night"
+      ],
+      "rarity": 0.85,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "这条街白天没什么人，夜里才像条街。"
+      ],
+      "events": []
+    },
+    {
+      "id": "fuzimiao_vendor",
+      "name": "卖糖藕的阿姨",
+      "role": "摊主",
+      "locations": [
+        "fuzimiao"
+      ],
+      "time_windows": [
+        "day",
+        "dusk"
+      ],
+      "rarity": 0.9,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "糖藕要不要？刚切的，热的。"
+      ],
+      "events": []
+    },
+    {
+      "id": "fuzimiao_boatman",
+      "name": "画舫船工",
+      "role": "船工",
+      "locations": [
+        "fuzimiao"
+      ],
+      "time_windows": [
+        "dusk",
+        "evening"
+      ],
+      "rarity": 0.8,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "最后一班画舫八点开，坐不坐？"
+      ],
+      "events": []
+    },
+    {
+      "id": "qingao_runner",
+      "name": "跑步的年轻人",
+      "role": "市民",
+      "locations": [
+        "qingao_park"
+      ],
+      "time_windows": [
+        "morning",
+        "dusk"
+      ],
+      "rarity": 0.9,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "这座桥晚上亮灯，比白天好看。"
+      ],
+      "events": []
+    },
+    {
+      "id": "qingao_photographer",
+      "name": "拍桥的摄影师",
+      "role": "摄影师",
+      "locations": [
+        "qingao_park"
+      ],
+      "time_windows": [
+        "day",
+        "evening"
+      ],
+      "rarity": 0.8,
+      "once_per_day": true,
+      "visible_after": "",
+      "lines": [
+        "等太阳再低一点，拱圈的反光才出得来。"
+      ],
+      "events": []
+    }
+  ],
+  "baselines": {
+    "boss": {
+      "affinity": 50,
+      "trust": 55,
+      "stage": "colleague",
+      "persona_line": "公司经理，公事公办，看重分寸与效率",
+      "reaction_style": "authority"
+    },
+    "building_student": {
+      "affinity": 60,
+      "trust": 55,
+      "persona_line": "同楼学生，学生气未脱",
+      "reaction_style": "polite"
+    },
+    "client": {
+      "affinity": 50,
+      "trust": 50,
+      "stage": "stranger",
+      "persona_line": "业务客户，讲求专业与边界",
+      "reaction_style": "polite"
+    },
+    "company_guard": {
+      "affinity": 44,
+      "trust": 40,
+      "persona_line": "公司保安，职责在身、警惕外人",
+      "reaction_style": "authority"
+    },
+    "company_intern": {
+      "affinity": 58,
+      "trust": 50,
+      "persona_line": "实习生，略有职场新人感",
+      "reaction_style": "polite"
+    },
+    "company_reception": {
+      "affinity": 56,
+      "trust": 56,
+      "persona_line": "前台同事，礼貌周到",
+      "reaction_style": "polite"
+    },
+    "courier": {
+      "affinity": 50,
+      "trust": 48,
+      "persona_line": "赶时间的快递员，说话干脆",
+      "reaction_style": "blunt"
+    },
+    "fuzimiao_boatman": {
+      "affinity": 52,
+      "trust": 48,
+      "persona_line": "画舫船工，寡言务实",
+      "reaction_style": "blunt"
+    },
+    "fuzimiao_vendor": {
+      "affinity": 66,
+      "trust": 60,
+      "persona_line": "卖糖藕的阿姨，和气生财",
+      "reaction_style": "warm"
+    },
+    "gulou_guard": {
+      "affinity": 44,
+      "trust": 40,
+      "persona_line": "紫峰大堂保安，恪尽职守",
+      "reaction_style": "authority"
+    },
+    "gulou_tourist": {
+      "affinity": 50,
+      "trust": 45,
+      "persona_line": "紫峰大厦拍照的游客",
+      "reaction_style": "polite"
+    },
+    "linruxi": {
+      "affinity": 65,
+      "trust": 60,
+      "stage": "acquaintance",
+      "persona_line": "叫你前辈的同事，说话得体保持分寸",
+      "reaction_style": "polite"
+    },
+    "lotus_keeper": {
+      "affinity": 45,
+      "trust": 40,
+      "persona_line": "荷塘管理员，尽责较真",
+      "reaction_style": "authority"
+    },
+    "muziyin": {
+      "affinity": 90,
+      "trust": 90,
+      "stage": "family",
+      "persona_line": "内向话少的妹妹，对你毫无防备，多年收养的哥哥",
+      "reaction_style": "gentle"
+    },
+    "neighbor_aunt": {
+      "affinity": 68,
+      "trust": 62,
+      "persona_line": "热心邻居阿姨，爱唠家常",
+      "reaction_style": "warm"
+    },
+    "qingao_photographer": {
+      "affinity": 52,
+      "trust": 50,
+      "persona_line": "拍南京眼的摄影师，专注",
+      "reaction_style": "polite"
+    },
+    "qingao_runner": {
+      "affinity": 56,
+      "trust": 52,
+      "persona_line": "青奥公园跑步的年轻人，爽朗",
+      "reaction_style": "warm"
+    },
+    "qixia_photographer": {
+      "affinity": 52,
+      "trust": 50,
+      "persona_line": "栖霞山摄影爱好者",
+      "reaction_style": "polite"
+    },
+    "qixia_vendor": {
+      "affinity": 56,
+      "trust": 52,
+      "persona_line": "枫叶摊主，生意人",
+      "reaction_style": "blunt"
+    },
+    "street_barkeep": {
+      "affinity": 46,
+      "trust": 42,
+      "persona_line": "酒吧老板，见多识广、不轻信",
+      "reaction_style": "blunt"
+    },
+    "street_singer": {
+      "affinity": 60,
+      "trust": 50,
+      "persona_line": "1912 驻唱的女孩，随性",
+      "reaction_style": "warm"
+    },
+    "xuanwu_girl": {
+      "affinity": 62,
+      "trust": 45,
+      "persona_line": "爱拍照的年轻游客，活泼但略有防备",
+      "reaction_style": "warm"
+    },
+    "xuanwu_painter": {
+      "affinity": 70,
+      "trust": 66,
+      "persona_line": "写生的老人，温和爱聊",
+      "reaction_style": "warm"
+    },
+    "xuanwu_pink_girl": {
+      "affinity": 76,
+      "trust": 70,
+      "persona_line": "粉衣小女孩，天真不怕生",
+      "reaction_style": "warm"
+    },
+    "xuanwu_sausage": {
+      "affinity": 58,
+      "trust": 52,
+      "persona_line": "卖烤肠的小姐姐，手脚麻利",
+      "reaction_style": "warm"
+    },
+    "xuanwu_student": {
+      "affinity": 60,
+      "trust": 55,
+      "persona_line": "在湖边背书的学生，安静内向",
+      "reaction_style": "polite"
+    },
+    "xuanwu_tourist": {
+      "affinity": 50,
+      "trust": 45,
+      "persona_line": "外地游客，人生地不熟",
+      "reaction_style": "polite"
+    },
+    "xuanwu_worker": {
+      "affinity": 46,
+      "trust": 44,
+      "persona_line": "中年工衣男人，性子直、说话冲",
+      "reaction_style": "blunt"
+    },
+    "zijin_hiker": {
+      "affinity": 52,
+      "trust": 50,
+      "persona_line": "紫金山登山客，体力好爱搭话",
+      "reaction_style": "warm"
+    }
+  },
+  "tiers": {
+    "_comment": "档位阈值与迟滞（任务 #255 注入 prompt 语气用）。enter=进入低档的阈值，exit=回升解除阈值，exit>enter 形成迟滞带，避免临界反复横跳。",
+    "affinity": {
+      "enter_below": 50,
+      "exit_at_or_above": 55
+    },
+    "trust": {
+      "enter_below": 50,
+      "exit_at_or_above": 55
+    },
+    "notes": {
+      "affinity_low": "对方好感偏低，语气带点不耐烦、敷衍，不愿多聊。",
+      "trust_low": "对方信赖不足，语气警惕、怀疑，留三分不说透。"
+    }
+  }
+}

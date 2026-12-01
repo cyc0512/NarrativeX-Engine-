@@ -1,0 +1,37 @@
+# NPC prompt profile（角色独立 prompt 库）
+
+每个 NPC 一个 JSON，发给 AI 时按说话人只装载对应库，避免木子因口吻污染其它角色。
+
+## 文件
+- `muziyin.json` — 木子因（对话对象：哥哥）
+- `linruxi.json` — 林如夕（对话对象：前辈）
+- `client.json` — 客户（对话对象：玩家）
+
+## 字段
+| 字段 | 用途 | 缺失时回退 |
+|------|------|-----------|
+| `speaker` | 说话人中文名（用于匹配） | — |
+| `address` | 对话对象称呼（ICL 样例前缀 / sys 占位） | 哥哥 |
+| `persona` | 人设（作者定义，唯一源） | prompts.json / 内联 |
+| `viewpoint.identity` | generateReplyForNode 的身份与视角规则 | 内联兜底 |
+| `viewpoint.response` | 回应视角契约（禁止镜像复读） | 内联兜底 |
+| `viewpoint.task` | 任务句 | 内联兜底 |
+| `reaction.identity` | generateTransitionReaction 身份规则 | 内联兜底 |
+| `reaction.violation_emotion` | 违规时的心绪+表达 | 不注入 |
+| `reaction.response` | 即时反应回应视角 | 内联兜底 |
+| `reaction.task` | 即时反应任务句 | 内联兜底 |
+| `emotion_overrides.<tag>.emotion` | 本角色专属情绪词条（覆盖 tags.json） | tags.json 同名标签 |
+| `fewshot.<tag>[]` | 本角色 ICL 样例 `{user,reply}` | fewshot.json（木子因旧库） |
+| `violation_guard.system` | 本角色违规判定基准 | prompts.json.violation_guard |
+
+## 新增角色步骤
+1. 复制任一 `*.json` 改名，填 `speaker` / `address` / `persona` 等字段。
+2. 在 `EngineAdapter.cpp::loadNpcProfile()` 的 speaker→key 映射里加一行。
+3. 在 `generateReplyForNode()` 的 sys 分支里加一个 `else if (node.speaker == "...")`（仅需选模板；文案从 profile 读）。
+4. 不必改 tags.json / fewshot.json / prompts.json —— 各自库自带即可。
+
+## 红线
+木子因 sys 的 `【严禁】…浓缩关键信息控制回复在20字以内。` 保留在 `EngineAdapter.cpp` 代码里，逐字不动，不从 profile 读取。
+
+## 兼容回退
+删除或重命名 `profiles/` 目录后，代码自动回退到旧的 prompts.json / tags.json / fewshot.json，行为不中断。

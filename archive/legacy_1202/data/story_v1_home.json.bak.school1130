@@ -1,0 +1,1047 @@
+{
+  "_comment": "FS 第一幕 HOME（v7：固定链止于 n_manager_msg；其后主线改由地点触发的动态节点）。1127b：接电话段改写为工作群消息段；1128：固定链截断 + 公司动态入口。",
+  "phases": [
+    "evening",
+    "night",
+    "morning"
+  ],
+  "entry": "n1_entry",
+  "map_unlock_after": "n_manager_msg",
+  "nodes": {
+    "n1_entry": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 1,
+      "speaker": "",
+      "background": "street_return",
+      "presentation": {
+        "narrator": "【旁白】：2030年10月26日，金陵，天气，多云。\n【我】：我的生活平淡，拥挤，充斥着房东的催租声，挤地铁的推嚷声\n【我】：以及实习主管隔三岔五的拖腔…\n【我】：离开了校园很容易便失去了稚气\n【我】：当发现竭尽所能，也只能在城市边缘租一间小小的房屋时，年薪几十万还是周游世界的畅想，还不如点外卖时一张满50减40的优惠券来得惊喜。\n【我】：但这不意味着生活就失去了快乐\n【我】：虽然挣钱吃*，但在这份踏实里的玩乐，会更加实在。\n【旁白】：走下地铁，你边翻阅着公司群里的绩效表，顺路买了点烘焙店里晚间打折的小蛋糕。\n【旁白】：家的位置是你们反复斟酌选的，好处之一便是离地铁口只有一个路口的距离。\n【我】：去他的钱难挣*难吃吧，挣不到钱连*都赶不上热乎的。\n【旁白】：你正掏了掏钥匙，门却从里面开了，浓厚的炒菜香气扑面而来。\n【我】：毕竟只有我一个人的话，喝点西北风倒也无所谓\n【旁白】：视线里，小小的人接过了你手里的东西，没有过多的言语，只是温柔地看着你\n【我】：我回来了。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "序章：2030年金陵，下班归家；门从里面打开，木子因接过我手里的东西。"
+      },
+      "options": [
+        {
+          "text": "（看着她）",
+          "next": "n2_rain"
+        }
+      ]
+    },
+    "n2_rain": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 1,
+      "speaker": "",
+      "background": "winter_hardship",
+      "presentation": {
+        "narrator": "【我】：木子因，我的妹妹，准确来说，是我高中时收养的女孩。\n【我】：那年，金陵从未下过那么大的雨，淹没了低洼的路段，学校的操场变成了鱼塘，淹没的下水道嘟嘟地冒着水泡。\n【我】：密密麻麻的银线几乎看不清路。\n【我】：我的身上连同书包湿透了大半，伞在此刻形同一个跟上天调情用的小玩具。\n【我】：在狂奔回家的路上，我的脚被什么绊了绊。\n【我】：路边佝偻着一个细瘦的身影，背脊在湿透的衣服上凸起。\n【我】：“它”抬起头，我才发现是一个女孩，约莫八岁的样子。\n【我】：那是一双怎样的眼睛\n【我】：那样的神态，像是将死的老牛，平静而悲哀的看着这个要吃掉它的全世界。\n【我】：她的声音很细，大概听出是在说“对不起”\n【我】：我低头朝着家走去，脑中那道目光挥之不去。\n【我】：站在路口，我看着灯光下密集的雨线，擦了擦头上的水珠。\n【旁白】：雨帘中，一道身影慢慢走回，朝着地上的女孩伸出了手。\n【我】：你的家人呢？\n【旁白】：女孩摇了摇头，目光平静的像冬至结冰的玄武湖。\n【我】：我也不明白究竟是什么让我向她走了回去，但我清楚，如果今天没有回头，那悲哀的眼神大概会永远消失在那个雨夜。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "插叙：雨夜初遇，我回到那个浑身湿透的女孩身边。"
+      },
+      "options": [
+        {
+          "text": "（拉起她）",
+          "next": "n3_origin"
+        }
+      ]
+    },
+    "n3_origin": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 1,
+      "speaker": "",
+      "background": "apartment_eve",
+      "presentation": {
+        "narrator": "【我】：她的父亲在她五岁时在工地失事，母亲是歌舞厅的女郎，马上给她衔接了个新的继父。\n【我】：后来她的母亲在花天酒地的时候心梗猝死，继父带着她生活了两年。\n【我】：她继父是做汽修生意的，对女孩还算照顾。在她八岁那年，继父认识了一个年轻女人，两人相谈甚欢\n【我】：继父隐瞒了她的存在，两人交往了几天后，昨天开车约会的时候出车祸双双殒命。\n【我】：我哭笑不得地看着眼前失了魂的小丫头。\n【我】：本想着帮她找回家里人，竟然连续遭遇了这么多事吗？\n【我】：小孤星，跟着我的话稍微收敛点就行。\n【我】：我挂了刮了刮她的鼻子，看着她那白到不正常的皮肤，和发黄的头发丝，不免叹了口气。\n【我】：好在养了几年，总算把这病怏怏的身体养好了点。\n【我】：木子因，她的娘看过算命，嫌姓李太冲，便把李因改成了木子因。\n【我】：如今的木子因的眼睛里那些悲哀被喂养的散去了，虽然和同龄人比，还是少了他们的稚气和生机，但这已经足够了。\n【我】：对我而言，她天天能够开心的生活着便好。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "插叙收束：她的身世、改名与十年抚养；回到眼前的木子因。"
+      },
+      "options": [
+        {
+          "text": "（回过神来）",
+          "next": "n_home_arrival"
+        }
+      ]
+    },
+    "n_home_arrival": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 2,
+      "speaker": "木子因",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "【我】：十年的时光把那个嶙峋的少女拉扯得亭亭玉立，如今她十八岁，正在读高三，却没能把她孱弱的身体一并养好。她的皮肤仍是一种略显病态的白。\n【我】：她说不用替她担心，胃病是老毛病，长年累月，并不严重。\n【木子因】：饭刚做好，你先坐着，我去添水。\n【旁白】：坐在餐桌旁，热气腾腾的饭菜不经意间让你身心一暖。\n【旁白】：长年累月，木子因买的都是你爱吃的菜回来。",
+        "npc_text": "",
+        "speaker": "木子因"
+      },
+      "intent": {
+        "description": "进门：十年后的木子因已亭亭玉立却依旧孱弱；她做好饭去添水，我落座。"
+      },
+      "options": [
+        {
+          "text": "（坐下）",
+          "next": "n_housework_memory"
+        }
+      ]
+    },
+    "n_housework_memory": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 3,
+      "speaker": "木子因",
+      "background": "apartment_eve",
+      "presentation": {
+        "narrator": "【我】：自从来到家里，她便一直坚持着包揽所有家务。当时我想，这样或许能让她少一点负担，便答应了下来。\n【我】：她上初中时，我以学业重要为理由争夺这些家务事，被驳回了。\n【我】：她说她在培养自己的生活能力。\n【我】：上高中时，我以学业负担更重让她少做点家务，至少做饭让我来就行了。\n【我】：又被驳回了。她说工作的人就好好工作，学习太简单了。\n【我】：我看着她霸榜年级的成绩沉默了。\n【我】：本来要上晚自习到九点，老师特意给她批了假，让她提前回来休息。\n【我】：我当时连忙请了半天假去学校见老师，想着让老师劝劝她，高考最重要。\n【我】：后来老师跟我说，让她在家里好好休息吧，孩子的学习不用我们愁了，反而是家长要多关心关心孩子的身体。\n【我】：我被老师数落了一番，问我是不是没给孩子吃饱，胳膊瘦得他们老师看了都心疼。\n【我】：几年过去了，我在家里彻底沦为了一个懒汉。\n【旁白】：木子因将围裙解下放好，将水杯放在桌前。\n【旁白】：她扯下发绳，及腰的长发如瀑布般散落。看向仍在发呆的你，眸光一怔。",
+        "npc_text": "",
+        "speaker": "木子因"
+      },
+      "intent": {
+        "description": "长回忆：她这些年一直包揽家务，我把自己活成了懒汉；回到眼前，她散下长发看我。"
+      },
+      "options": [
+        {
+          "text": "（抬头看她）",
+          "next": "n_hair_tie"
+        }
+      ]
+    },
+    "n_hair_tie": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 4,
+      "speaker": "木子因",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "",
+        "npc_text": "哥哥，是不喜欢吃吗？",
+        "speaker": "木子因",
+        "npc_state": "扯下发绳散着长发看我，眸光微怔，指尖还捏着那根发绳。"
+      },
+      "intent": {
+        "description": "她问我是不是不爱吃；玩家可解释『刚刚在想事情』，也可自由回应。关心她的输入走专属后续。",
+        "examples": [
+          "刚刚在想事情",
+          "不是，别多想",
+          "你身体还好吗",
+          "菜很好吃，你也吃"
+        ]
+      },
+      "options": [
+        {
+          "text": "刚刚在想事情",
+          "next": "n_hair_tie_after"
+        }
+      ]
+    },
+    "n_hair_tie_after": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 5,
+      "speaker": "木子因",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "【旁白】：你笑着挠了挠头，赶紧动筷。",
+        "npc_text": "",
+        "speaker": "木子因",
+        "npc_state": "她散着长发等我回答，指尖还捏着发绳。"
+      },
+      "intent": {
+        "description": "玩家解释自己只是在走神；AI 即时反应之后由本节点旁白接上，两人继续吃饭。"
+      },
+      "options": [
+        {
+          "text": "（动筷）",
+          "next": "n_meal_praise"
+        }
+      ]
+    },
+    "n_hair_tie_care": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 5,
+      "speaker": "木子因",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "【旁白】：木子因面颊微红，细碎地点了点头。\n【木子因】：哥哥，吃这个。\n【旁白】：少女将肉菜夹到你的碗中，眼中只余得下你的身影。",
+        "npc_text": "",
+        "speaker": "木子因",
+        "npc_state": "她听见你的关心，耳尖慢慢泛红，低头去夹菜。"
+      },
+      "intent": {
+        "description": "玩家说了关心她的话；AI 即时反应之后接专属旁白、她的台词与夹菜。"
+      },
+      "effects": {
+        "add_tags": [
+          "affection",
+          "shyness"
+        ],
+        "affinity_delta": 3
+      },
+      "options": [
+        {
+          "text": "（吃下她夹的菜）",
+          "next": "n_meal_praise"
+        }
+      ]
+    },
+    "n_meal_praise": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 6,
+      "speaker": "",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "【旁白】：饭菜依旧诱人而可口。\n【旁白】：木子因的学习能力快得惊人。刚学会做菜时她还需要翻阅食谱和教程，可只是一年过去，她便学会了八大菜系的各色食味。现在你敢肯定，一般的星级大厨都绝对没你妹妹做的菜好吃。\n【旁白】：裤兜里的手机不合时宜地连续震动着。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "饭桌收束：夸赞她的手艺，随后裤兜里的手机连续震动。"
+      },
+      "options": [
+        {
+          "text": "（掏出手机）",
+          "next": "n_manager_msg",
+          "advance_minutes": 5
+        }
+      ]
+    },
+    "n_manager_msg": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 7,
+      "speaker": "经理",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "【旁白】：掏出手机，数条@你的消息宛若车水马龙滑落到底。",
+        "npc_text": "上面发来指派，对各部门需要进行岗位优化与人员精简。\n\n这里按照入职时间以及绩效综合排列了我们部门状况。\n\n副主管，@{PLAYER}，公司外包的几个项目你去催一下进度，该走的审批都核对一遍，周日前汇总给我。\n\n@{PLAYER}，另外，最近公司在查员工的工作投入度，让他们不想卷铺盖就多加点班，我们部门总绩效要是最低的，恐怕你的位置都保不住。",
+        "speaker": "经理",
+        "npc_state": "工作群里一条接一条弹出来的消息，公事公办，没有一句多余的话。",
+        "display_speaker": "（短信）【经理】"
+      },
+      "intent": {
+        "description": "工作群里经理连发数条消息：岗位优化、外包项目催进度、周日前汇总，并以绩效相要挟。"
+      },
+      "_note": "v7c：工作群消息；显示名带（短信）前缀，逻辑说话人仍是经理。之后接夜晚房间链。",
+      "options": [
+        {
+          "text": "（看完消息）",
+          "next": "n_night_room",
+          "advance_minutes": 320
+        }
+      ]
+    },
+    "n_meal_lost_appetite": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 8,
+      "speaker": "",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "【旁白】：看完消息，你只觉无比的心累。\n【旁白】：你瞬间没了胃口，但还是象征性的扒完了碗里的饭。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "看完消息只觉心累，没了胃口，仍象征性地扒完碗里的饭。"
+      },
+      "options": [
+        {
+          "text": "（放下筷子）",
+          "next": "n_muziyin_ask"
+        }
+      ]
+    },
+    "n_muziyin_ask": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 9,
+      "speaker": "木子因",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "",
+        "npc_text": "哥哥，心情不好吗？",
+        "speaker": "木子因",
+        "npc_state": "她把筷子放下，抬眼看你，声音放得很轻。"
+      },
+      "intent": {
+        "description": "木子因察觉你情绪不对，轻声问你是不是心情不好。她话少，问完就等着，不追问。",
+        "examples": [
+          "没事",
+          "没关系",
+          "有点累了",
+          "公司的事",
+          "不想说"
+        ]
+      },
+      "options": [
+        {
+          "text": "没关系",
+          "next": "n_comfort_fine"
+        },
+        {
+          "text": "有点累了",
+          "next": "n_comfort_tired"
+        }
+      ]
+    },
+    "n_comfort_fine": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 10,
+      "speaker": "木子因",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "",
+        "npc_text": "嗯。那就好。\n\n……那我不问了。",
+        "speaker": "木子因",
+        "npc_state": "她点点头，眼睛却没从你脸上移开。"
+      },
+      "intent": {
+        "description": "玩家说没关系；木子因不拆穿，也不追问，只是应下。"
+      },
+      "effects": {
+        "add_tags": [
+          "trust"
+        ],
+        "affinity_delta": 3
+      },
+      "options": [
+        {
+          "text": "（摸了摸她的头）",
+          "next": "n_comfort_hug"
+        }
+      ]
+    },
+    "n_comfort_tired": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 10,
+      "speaker": "木子因",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "",
+        "npc_text": "那就……先别想了。\n\n今天早点睡，好不好？",
+        "speaker": "木子因",
+        "npc_state": "她把声音压得更低，像是怕吵到什么。"
+      },
+      "intent": {
+        "description": "玩家说有点累了；木子因顺着你的话，把话头收得极轻。"
+      },
+      "effects": {
+        "add_tags": [
+          "trust"
+        ],
+        "affinity_delta": 3
+      },
+      "options": [
+        {
+          "text": "（点了点头）",
+          "next": "n_comfort_hug"
+        }
+      ]
+    },
+    "n_comfort_hug": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 11,
+      "speaker": "",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "【旁白】：坐在椅子上，木子因抱了抱你的上身，没有过多的言语，只是用手温柔的抚着你的胳膊。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "她抱着你的上身，不说话，只用手抚着你的胳膊。"
+      },
+      "options": [
+        {
+          "text": "（任由她抱着）",
+          "next": "n_evening_end"
+        }
+      ]
+    },
+    "n_manager_accept": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 8,
+      "speaker": "木子因",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "【旁白】：安排完琐事，电话里只剩一阵忙音，你双眼麻木地瘫在椅子上。\n【旁白】：木子因在桌下握着你的手磨蹭着，似是想让你好受一点。",
+        "npc_text": "",
+        "speaker": "木子因",
+        "npc_state": "电话那头安静下来，只剩忙音；她在桌下握着我的手。"
+      },
+      "intent": {
+        "description": "玩家答应顶班；她什么也没问，只在桌下握着我的手安慰。"
+      },
+      "effects": {
+        "add_tags": [
+          "trust"
+        ],
+        "affinity_delta": 5
+      },
+      "options": [
+        {
+          "text": "（握紧她的手）",
+          "next": "n_morning_subway"
+        }
+      ]
+    },
+    "n_manager_refuse": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 8,
+      "speaker": "经理",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "【旁白】：话刚说出口，那头沉默了半秒。",
+        "npc_text": "公司里有谁不忙，让你做个事不是刮风就是下雨！",
+        "speaker": "经理",
+        "npc_state": "电话那头语气骤然转冷，字字砸在听筒上。"
+      },
+      "intent": {
+        "description": "玩家推辞或有别的事，经理怒斥。"
+      },
+      "effects": {
+        "add_tags": [
+          "viol_refuse",
+          "anxious"
+        ],
+        "affinity_delta": -5
+      },
+      "options": [
+        {
+          "text": "（沉默）",
+          "next": "n_evening_end"
+        }
+      ],
+      "_note": "旧分支：1127b 起经理改为单向群消息，玩家不再当面回话，此节点暂不可达；保留待后续汇报段复用。"
+    },
+    "n_manager_angry": {
+      "type": "dynamic",
+      "kind": "ending",
+      "timeline": 0,
+      "init_after": "n_manager_msg",
+      "trigger": {
+        "tags_any": [
+          "manager_anger"
+        ]
+      },
+      "terminal": true,
+      "speaker": "经理",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "【旁白】：经理喘着粗气，在电话那头都能听到他摔手机的声音。\n【旁白】：不一会，公司群里便出现了一大堆@自己的消息。",
+        "npc_text": "",
+        "speaker": "经理",
+        "npc_state": "电话那头传来粗重的喘息，随即是一声脆响。"
+      },
+      "intent": {
+        "description": "动态坏分支：玩家对经理说出侮辱、愤怒或强烈不满的话，经理摔手机并在公司群大量@玩家。"
+      },
+      "default_next": "-1",
+      "_note": "旧分支：动态坏结局（怒怼经理）。当前无入边，armed 锚点已改指 n_manager_msg，暂不可达。"
+    },
+    "n_evening_end": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 12,
+      "speaker": "",
+      "background": "apartment_eve",
+      "presentation": {
+        "narrator": "【旁白】：这一晚你没怎么说话，她也没多问一句。\n【旁白】：灯关掉之后，屋里只剩下窗外偶尔驶过的车声。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "夜晚收束：两个人都没再多说什么，各自睡下，等明天上班。"
+      },
+      "options": [
+        {
+          "text": "（睡去）",
+          "next": "n_morning_subway"
+        }
+      ]
+    },
+    "n_bad_doll": {
+      "type": "dynamic",
+      "kind": "scene",
+      "timeline": 2,
+      "init_after": "n_hair_tie",
+      "trigger": {
+        "violation_count": 2
+      },
+      "speaker": "木子因",
+      "background": "night_room",
+      "presentation": {
+        "narrator": "我忽然发现她不对劲。她把碗一只一只叠好，轻轻推到桌角，动作慢得不像她；屋子里只剩冰箱的低鸣，一下，一下。\n灯光下她的脸平静得反常——平静得让我后颈发凉。",
+        "npc_text": "哥哥，问你个事哦——我的生日，是哪天？你收养我的时候，我几岁？还有……我最爱吃的，是什么？",
+        "speaker": "木子因",
+        "npc_state": "面色不变，温柔地、缓慢地开口，像在哄一个要睡的孩子。"
+      },
+      "intent": {
+        "description": "动态『人偶』试探：玩家自由回答木子因的身世三问；答错/编造→坏结局，答对→豁免回正常线。",
+        "must_freeform": true
+      },
+      "default_next": "n_doll_kill"
+    },
+    "n_doll_kill": {
+      "type": "fixed",
+      "kind": "ending",
+      "timeline": 3,
+      "terminal": true,
+      "speaker": "木子因",
+      "background": "night_room",
+      "presentation": {
+        "narrator": "天台，风很冷。栏杆外是整座城市的灯海。她微笑着让我闭上眼——我从那个笑里嗅到一丝不对劲，可已经来不及了。她从身后环住我，水果刀抵上喉间。一下，又一下。\n\n'还我的哥哥……还我的哥哥……'她贴着我的耳边一遍遍呢喃。我费力地睁开眼，看见她的眸子——有泪，有绝望，也有恨，就好像我把她的哥哥吃了似的……\n\n不过，事实确实如此了。\n\n我的意识在血泊里一点点沉下去。耳畔的哭声渐渐远了，最后传来的是玻璃碎裂的声音——可我们家在八楼，怎么会……\n\n我最后看到的，是她从窗台坠下去的背影。长发在夜风里飘荡，泪痕未干，碎玻璃在灯海上空散成寒光。那一瞬间，被永远定格。",
+        "npc_text": "",
+        "speaker": "木子因",
+        "npc_state": "微笑着让我闭上眼，从身后环住我，水果刀抵上喉间。一下，又一下。"
+      },
+      "intent": {
+        "description": "人偶坏结局：试探失败，木子因亲手结束『哥哥』；濒死视角后切坠楼定格背景 doll_fall。"
+      },
+      "default_next": "-1"
+    },
+    "n_doll_spare": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 3,
+      "speaker": "木子因",
+      "background": "night_room",
+      "presentation": {
+        "narrator": "她盯着我看了很久，久到我手心开始出汗。然后她忽然松了口气，眉眼一点点软下来。\n原来她要的，只是我记得。",
+        "npc_text": "……哼，居然还记得。哥哥最讨厌了。去吃饭吧。",
+        "speaker": "木子因",
+        "npc_state": "撇过脸，耳尖却红了。"
+      },
+      "intent": {
+        "description": "玩家答对身世三问，木子因信了，回到正常剧情线。"
+      },
+      "options": [
+        {
+          "text": "（去吃饭吧）",
+          "next": "n_meal_praise"
+        }
+      ],
+      "default_next": "n_meal_praise"
+    },
+    "n_morning_subway": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 13,
+      "speaker": "林如夕",
+      "background": "subway",
+      "presentation": {
+        "narrator": "【旁白】：早班的地铁各位拥挤，周围都是拎着电脑包的打工人，不少人已成了熟面孔。\n【旁白】：你卡着点准时来到了公司打卡，刚一进门，一道身影便已迅雷不及之势扑了过来。\n【？？？】：前辈，我爱死你啦——\n【旁白】：你侧身极限一避，飞扑而来的人影本准备给你的拥抱转给了地板。\n【？？？】：呃啊……\n【我】：林如夕，这么大人了，能不能稳着点。\n【旁白】：身为打工人能有这种活力实属罕见，只能是加的班还不够多。",
+        "npc_text": "痛痛痛……前辈，昨天的事真是谢谢你啦！",
+        "speaker": "林如夕",
+        "npc_state": "她从地板上爬起来，揉着手肘，眼睛却亮得夸张。"
+      },
+      "intent": {
+        "description": "地铁通勤到公司；林如夕飞扑落空后道谢。玩家可随口回应，或提到徐医生带出报告单。",
+        "examples": [
+          "不客气",
+          "小事一桩",
+          "对了，徐医生那边怎么样",
+          "那份报告单呢"
+        ]
+      },
+      "options": [
+        {
+          "text": "不客气",
+          "next": "n_lin_thanks"
+        }
+      ],
+      "time_cost": 480,
+      "_note_time": "time_cost=480：上一节点是「（睡去）」，到这里已过 8 小时，落到次日清晨。想改睡多久只改这个数（分钟）。"
+    },
+    "n_act1_placeholder": {
+      "type": "fixed",
+      "kind": "ending",
+      "timeline": 18,
+      "terminal": true,
+      "speaker": "",
+      "background": "city_biz",
+      "presentation": {
+        "narrator": "窗外的商务区亮起第一排灯。大巴缓缓驶入总部园区，我收起手机。\n屏幕暗下去之前，那条消息还停在那里。光标闪了几下，我没有再回复。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "第一幕暂止：抵达总部，木子因的消息留在暗下去的屏幕上，留 fallback 续写。"
+      },
+      "default_next": "-1"
+    },
+    "-1": {
+      "type": "fixed",
+      "kind": "ending",
+      "terminal": true,
+      "background": "default",
+      "presentation": {
+        "narrator": "（剧终）",
+        "npc_text": "……",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "终局收束节点（terminal sink），所有结局经此收束。"
+      },
+      "default_next": "-1"
+    },
+    "fallback": {
+      "type": "fixed",
+      "kind": "fallback",
+      "background": "default",
+      "presentation": {
+        "narrator": "（她静静地看着你。）",
+        "npc_text": "……",
+        "speaker": "木子因"
+      },
+      "intent": {
+        "description": "兜底闲聊，防死锁。"
+      }
+    },
+    "n_lin_thanks": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 15,
+      "speaker": "林如夕",
+      "background": "office",
+      "presentation": {
+        "narrator": "【我】：连表格编辑都做不好，你这大学四年玩的多爽我大概是知道了。",
+        "npc_text": "",
+        "speaker": "林如夕",
+        "npc_state": "她吐了吐舌头，一点也没被戳穿的自觉。"
+      },
+      "intent": {
+        "description": "玩家回应林如夕的道谢；我顺嘴调侃她的表格水平。"
+      },
+      "options": [
+        {
+          "text": "（去工位）",
+          "next": "n_bus_moments"
+        }
+      ]
+    },
+    "n_lin_report": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 15,
+      "speaker": "林如夕",
+      "background": "office",
+      "presentation": {
+        "narrator": "【林如夕】：噢差点忘记了前辈，你昨天托我打印的那个报告单我忘记给你了……",
+        "npc_text": "",
+        "speaker": "林如夕",
+        "npc_state": "她一拍脑袋，从文件夹里抽出一张薄纸递过来。"
+      },
+      "intent": {
+        "description": "玩家提到徐医生/报告单，林如夕想起忘交的打印件，玩家获得『报告单』。"
+      },
+      "effects": {
+        "add_items": [
+          "report"
+        ]
+      },
+      "options": [
+        {
+          "text": "（收好报告单）",
+          "next": "n_bus_moments"
+        }
+      ]
+    },
+    "n_bus_moments": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 16,
+      "speaker": "木子因",
+      "background": "city_biz",
+      "presentation": {
+        "narrator": "【我】：我得收拾文件了，今天要去总部那边开会，回见。\n【旁白】：你到工位上将笔记本和平板收拾起来。\n【旁白】：坐在公司的大巴上，你闲暇无事点开了手机的朋友圈。\n【旁白】：经过你的过滤，经理和公司高管那些商业合作的帖子全部被你屏蔽，朋友圈只剩下干净的日常。\n【我】：朋友圈是用来记录生活的\n【我】：在朋友圈里聊工作和加班一样可恶。\n【旁白】：划拉着朋友圈，大部分是对吃饭和上司的吐槽，又大部分来自于同一个人。\n【旁白】：林如夕恨不得一天发一百条朋友圈，一半发美食一半声讨那个代币经理。\n【我】：骂的好啊。让实习生出差不给补贴，干的什么**事。\n【旁白】：正翻阅着，一个消息伴随着流水的提示音响起，木子因的消息从屏幕上方跳了出来。",
+        "npc_text": "哥哥，今天想吃什么？",
+        "speaker": "木子因",
+        "npc_state": "消息气泡停在屏幕上，末尾跟着一个小小的等待表情。"
+      },
+      "intent": {
+        "description": "总部大巴上刷朋友圈；木子因发消息问今晚吃什么。可点菜，也可说不用留饭/要出差。",
+        "examples": [
+          "都可以，你来定吧",
+          "吃番茄炒蛋吧",
+          "今天不用留我的饭了",
+          "我要出差，别做我的"
+        ]
+      },
+      "options": [
+        {
+          "text": "都可以，你来定吧。",
+          "next": "n_bus_dinner_plan"
+        }
+      ]
+    },
+    "n_bus_dinner_plan": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 17,
+      "speaker": "木子因",
+      "background": "city_biz",
+      "presentation": {
+        "narrator": "【木子因】：嗯，我等哥哥回来。",
+        "npc_text": "",
+        "speaker": "木子因",
+        "npc_state": "她在电话那头轻声应着，声音很轻，像是怕打扰车上的安静。"
+      },
+      "intent": {
+        "description": "玩家点了菜或让她做主；AI 即时反应之后接她这句『我等哥哥回来』。"
+      },
+      "effects": {
+        "add_tags": [
+          "affection"
+        ],
+        "affinity_delta": 2
+      },
+      "options": [
+        {
+          "text": "（收起手机）",
+          "next": "n_act1_placeholder"
+        }
+      ]
+    },
+    "n_bus_business_trip": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 17,
+      "speaker": "木子因",
+      "background": "city_biz",
+      "presentation": {
+        "narrator": "【木子因】：哥哥注意安全，路上小心。",
+        "npc_text": "",
+        "speaker": "木子因",
+        "npc_state": "她很快回了一句，没有追问去哪里，也没有多说别的。"
+      },
+      "intent": {
+        "description": "玩家说不用留饭或要出差；AI 即时反应之后接她的叮嘱。"
+      },
+      "options": [
+        {
+          "text": "（收起手机）",
+          "next": "n_act1_placeholder"
+        }
+      ]
+    },
+    "n_company_resume": {
+      "type": "dynamic",
+      "kind": "scene",
+      "timeline": 8,
+      "segment": "seg_company_resume",
+      "location": "company",
+      "npc": "",
+      "auto": false,
+      "on_exit": "explore",
+      "init_after": "n_manager_msg",
+      "trigger": {
+        "require_node": "n_manager_msg"
+      },
+      "speaker": "",
+      "background": "office",
+      "presentation": {
+        "narrator": "【旁白】：你坐在工位上，瞟了一眼周围死气腾腾的员工们。\n【我】：牛马何必为难牛马呢……\n【旁白】：你无奈地这样想着，但还是给下属员工们开了个早会，将经理昨晚说给你的内容大致讲给了他们。\n【旁白】：看着更加消极的众人，你叹了口气。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "公司主线入口：经理消息之后，玩家主动来到公司才开启的下一段。"
+      },
+      "_note": "v7a：经理消息后选公司触发；正文由作者 1128 给定，演完回公司抵达页。"
+    },
+    "n_mgr_absence_warn1": {
+      "type": "dynamic",
+      "kind": "scene",
+      "timeline": 0,
+      "segment": "seg_n_mgr_absence_warn1",
+      "location": "",
+      "npc": "",
+      "auto": false,
+      "init_after": "n_manager_msg",
+      "trigger": {
+        "require_node": "n_manager_msg"
+      },
+      "speaker": "",
+      "background": "office",
+      "presentation": {
+        "narrator": "【旁白】：一阵提示音响起——（短信）【经理】：你人呢？天天跟你说要给手底下的人做好表率…给你登记销假了，下不为例。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "次日 10:00 仍未去公司：经理发来第一次催问短信；玩家可选返回公司或继续玩。"
+      },
+      "effects": {
+        "add_tags": [
+          "mgr_warn1_sent"
+        ]
+      },
+      "options": [
+        {
+          "text": "返回公司",
+          "next": "n_absence_return_company"
+        },
+        {
+          "text": "接着玩",
+          "next": "n_absence_continue"
+        }
+      ]
+    },
+    "n_absence_return_company": {
+      "type": "dynamic",
+      "kind": "scene",
+      "timeline": 0,
+      "segment": "seg_n_absence_return_company",
+      "location": "",
+      "npc": "",
+      "auto": false,
+      "init_after": "n_manager_msg",
+      "trigger": {
+        "require_node": "n_manager_msg"
+      },
+      "speaker": "",
+      "background": "street_return",
+      "presentation": {
+        "narrator": "",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "旷工预警选项：返回公司（UI  traversed 到 company 并进入主线入口）。"
+      },
+      "on_exit": "company"
+    },
+    "n_absence_continue": {
+      "type": "dynamic",
+      "kind": "scene",
+      "timeline": 0,
+      "segment": "seg_n_absence_continue",
+      "location": "",
+      "npc": "",
+      "auto": false,
+      "init_after": "n_manager_msg",
+      "trigger": {
+        "require_node": "n_manager_msg"
+      },
+      "speaker": "",
+      "background": "street_return",
+      "presentation": {
+        "narrator": "",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "旷工预警选项：接着玩（UI 回到被打断前的页面）。"
+      },
+      "on_exit": "resume"
+    },
+    "n_mgr_absence_warn2": {
+      "type": "dynamic",
+      "kind": "scene",
+      "timeline": 0,
+      "segment": "seg_n_mgr_absence_warn2",
+      "location": "",
+      "npc": "",
+      "auto": false,
+      "init_after": "n_manager_msg",
+      "trigger": {
+        "require_node": "n_manager_msg"
+      },
+      "speaker": "",
+      "background": "office",
+      "presentation": {
+        "narrator": "【旁白】：一阵急促的提示音不断响起——\n（短信）【经理】：又没来？？\n（短信）【经理】：不想干了是不是？？\n（短信）【经理】：立刻马上滚过来，再迟我都救不了你！",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "第三日 10:00 仍未去公司且第一次预警已触发：经理第二次急促催问。"
+      },
+      "effects": {
+        "add_tags": [
+          "mgr_warn2_sent"
+        ]
+      },
+      "options": [
+        {
+          "text": "返回公司",
+          "next": "n_absence_return_company"
+        },
+        {
+          "text": "接着玩",
+          "next": "n_absence_continue"
+        }
+      ]
+    },
+    "n_fired_notice": {
+      "type": "dynamic",
+      "kind": "scene",
+      "timeline": 0,
+      "segment": "seg_n_fired_notice",
+      "location": "",
+      "npc": "",
+      "auto": false,
+      "init_after": "n_mgr_absence_warn2",
+      "trigger": {
+        "require_node": "n_mgr_absence_warn2"
+      },
+      "speaker": "",
+      "background": "office",
+      "presentation": {
+        "narrator": "【旁白】：你又收到了一条短信。\n【旁白】：这次不再是急促的催赶声，而是一张简短的离职公告。\n【旁白】：针对{PLAYER}的消极怠工的处理。现将{PLAYER}调离市场部原岗位，给予两个月基础薪水，请{PLAYER}在三日内办理离职手续并整理相关物品。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "两次预警后仍未到公司：离职公告；公司地点从此锁定。"
+      },
+      "effects": {
+        "add_tags": [
+          "fired"
+        ]
+      },
+      "default_next": "n_lin_fired_msg"
+    },
+    "n_lin_fired_msg": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 19,
+      "speaker": "",
+      "background": "apartment_eve",
+      "presentation": {
+        "narrator": "【旁白】：林如夕发来消息。\n（短信）【林如夕】：前辈，怎么这么突然？？呜呜呜，这公司也太绝情了吧，把人当牲口一样一点休息时间都不让有……\n【旁白】：你关闭了手机，没有回复。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "被开除后林如夕发来短信；玩家没有回复。"
+      },
+      "effects": {
+        "add_tags": [
+          "lin_fired_msg_sent"
+        ]
+      },
+      "on_exit": "resume"
+    },
+    "n_home_after_fired": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 20,
+      "auto": false,
+      "speaker": "",
+      "background": "apartment_eve",
+      "presentation": {
+        "narrator": "【旁白】：你打开房门，对即将到来的盘问有些心虚。\n【林如夕】：哥哥，你今天怎么{RETURN_LINE}回来？\n【旁白】：你张了张嘴，不知道怎么把自己被辞退的消息告知妹妹。\n【旁白】：思索间，柔软的小人却已贴在了你的怀里。\n【旁白】：你的笔尖触及着她飞瀑般的长发，薰衣草味的幽香沁人心脾。\n【木子因】：哥，你的眼睛里好浑浊…好疲惫。\n【木子因】：你真的好辛苦…好好休息一下好吗？",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "被辞退后，17:00→次日 06:30 回家；妹妹察觉疲惫，等玩家开口。"
+      },
+      "effects": {
+        "add_tags": [
+          "home_reunion_done"
+        ]
+      },
+      "options": [
+        {
+          "text": "我被开除了",
+          "next": "n_unemployment_confess"
+        }
+      ],
+      "_note": "v7b：只由 checkAbsenceWarnings 在「已触发林如夕短信 + 17:00–06:30 回家」时显式 reroute，不挂地点入口。"
+    },
+    "n_unemployment_confess": {
+      "type": "fixed",
+      "kind": "ending",
+      "timeline": 21,
+      "terminal": true,
+      "speaker": "",
+      "background": "apartment_eve",
+      "presentation": {
+        "narrator": "【旁白】：你向妹妹大致说明了原因，感到有些丢人的你把半张脸埋进了衣领底下。\n【旁白】：木子因紧紧地抱着你。\n【木子因】：哥，你已经做的足够…足够好了。\n【木子因】：没关系的，不用再想工作的事了。\n【木子因】：好好的…睡一觉吧。\n【旁白】：ending——失业。",
+        "npc_text": "",
+        "speaker": "",
+        "hint": "失业"
+      },
+      "intent": {
+        "description": "失业结局：向妹妹说出被辞退的经过，她抱住你，让你好好睡一觉。"
+      }
+    },
+    "n_night_room": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 8,
+      "speaker": "",
+      "background": "night_room",
+      "time_cost": 320,
+      "presentation": {
+        "narrator": "【旁白】：坐在椅子上，木子因抱了抱你的上身，没有过多的言语，只是用手温柔的抚着你的胳膊。\n【旁白】：夜色深了，你回到自己的房间。\n【旁白】：躺在床上，一天的疲惫让你很快合眼。\n【旁白】：梦里，无数混乱的思绪像蜈蚣一样爬满了你的大脑。\n【旁白】：恍惚间，你似乎听到了房门传来轻微的开门声…",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "22:00 回到房间入睡；梦里思绪纷乱，恍惚听见开门声。"
+      },
+      "options": [
+        {
+          "text": "（睁开眼）",
+          "next": "n_morning_room"
+        }
+      ]
+    },
+    "n_morning_room": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 9,
+      "speaker": "",
+      "background": "room_day",
+      "time_cost": 480,
+      "presentation": {
+        "narrator": "【我】：新的一天……\n【我】：今天怎么安排好呢……",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "次日 06:00，玩家在白天房间里醒来，准备安排今天。"
+      },
+      "options": [
+        {
+          "text": "打开地图",
+          "next": "n_open_map"
+        }
+      ]
+    },
+    "n_open_map": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 10,
+      "speaker": "",
+      "background": "room_day",
+      "on_exit": "map",
+      "presentation": {
+        "narrator": "",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "打开地图，进入自由探索。"
+      }
+    }
+  }
+}

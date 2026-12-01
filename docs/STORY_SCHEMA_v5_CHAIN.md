@@ -140,3 +140,39 @@
   （问路 / 叫卖 / 搭讪 / 推搡 / 求助 / 打招呼）。`sampleWorldNpcs()` 按 NPC `role`
   关键词匹配类别并随机选模板生成 `openingLine`；抵达页选项文字优先显示 `openingLine`，
   不再写「你与 X 搭上话」。合成 chat 节点的 `presentation.narrator` 置空。
+
+
+## 10. 走出校门固定节点树 seg_school_exit（2026-12-02）
+
+学校链 `seg_school_faint` 的链尾 `n_school_beat_end` 不再 `on_exit:"map"`，
+改由 `options[0]`（+65min）衔接到固定树入口 `n_school_walk_out`（14:00）。
+
+```
+n_school_walk_out (entry, t0=1200 / 14:00, must_freeform)
+  ├─ 选项1「回家吧」/ 关心自由输入 → n_school_care_hand (固定1)
+  │                                    └─ default_next → n_school_give_in (固定3)
+  └─ 「去医院」自由输入 → n_school_hospital_talk (固定2)
+                           ├─ 选项1「好吧」/ 妥协自由输入 → n_school_give_in (固定3)
+                           └─ 「不行 / 再去医院」强烈要求 → n_school_insist (固定4)
+                                                            └─ 选项1 → n_school_back_off (固定5)
+尾标记：n_school_give_in → seg_school_exit.calm；n_school_back_off → seg_school_exit.reluctant
+```
+
+- **自由输入对齐**：系统级自由输入由 `intent.must_freeform` 或「有 npc_text + speaker」提供，
+  剧本 `options` 只写固定选项，不写「玩家自由输入」字样，避免 UI 出现两个输入框。
+- **确定性分支**：C++ 编排层 `isHospitalIntent()` / `isStrongRefuse()` 判定，
+  认不准一律走 `n_school_care_hand`（普通台词，不强制分支）。
+
+## 11. 世界时钟基线修正（2026-12-02）
+
+起点 10/26 18:00 = epoch minute 1080。绝对 `world_minutes` 应为：
+
+| 时刻 | world_minutes |
+|---|---|
+| 10/27 10:00（旷工预警1） | 960 |
+| 10/27 12:00（学校链入口） | 1080 |
+| 10/27 14:00（走出校门树入口） | 1200 |
+| 10/28 10:00（预警2 / 离职） | 2400 |
+
+注意：1202 上午曾把 16:00→18:00 的阈值方向算反（+120），已在本节修正为上述值；
+`EngineAdapter.cpp::checkAbsenceWarnings()` 与剧本 `t0/trigger.min_world_minutes` 同步。

@@ -1,0 +1,509 @@
+{
+  "_comment": "FS 第一幕 HOME+Act2 正式剧情（story_v1_home.json）。节点 T01-T17 + 动态坏结局『人偶』分支。",
+  "phases": [
+    "evening",
+    "night",
+    "morning"
+  ],
+  "entry": "n1_entry",
+  "nodes": {
+    "n1_entry": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 1,
+      "speaker": "",
+      "background": "street_return",
+      "presentation": {
+        "narrator": "2030年10月26日，金陵，天气，多云。\n我的生活平淡，拥挤，充斥着房东的催租声，挤地铁的推嚷声\n以及实习主管隔三岔五的拖腔…\n离开了校园很容易便失去了稚气\n当发现竭尽所能，也只能在城市边缘租一间小小的房屋时，年薪几十万还是周游世界的畅想，还不如点外卖时一张满50减40的优惠券来得惊喜。\n但这不意味着生活就失去了快乐\n虽然挣钱吃*，但在这份踏实里的玩乐，会更加实在。\n走下地铁，你边翻阅着公司群里的绩效表，顺路买了点烘焙店里晚间打折的小蛋糕。\n家的位置是你们反复斟酌选的，好处之一便是离地铁口只有一个路口的距离。\n去他的钱难挣*难吃吧，挣不到钱连*都赶不上热乎的。\n你正掏了掏钥匙，门却从里面开了，浓厚的炒菜香气扑面而来。\n毕竟只有我一个人的话，喝点西北风倒也无所谓\n视线里，小小的人接过了你手里的东西，没有过多的言语，只是温柔地看着你\n我回来了。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "序章：2030年金陵，下班归家；门从里面打开，木子因接过我手里的东西。"
+      },
+      "options": [
+        {
+          "text": "（看着她）",
+          "next": "n2_rain"
+        }
+      ]
+    },
+    "n2_rain": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 1,
+      "speaker": "",
+      "background": "winter_hardship",
+      "presentation": {
+        "narrator": "木子因，我的妹妹，准确来说，是我高中时收养的女孩。\n那年，金陵从未下过那么大的雨，淹没了低洼的路段，学校的操场变成了鱼塘，淹没的下水道嘟嘟地冒着水泡。\n密密麻麻的银线几乎看不清路。\n我的身上连同书包湿透了大半，伞在此刻形同一个跟上天调情用的小玩具。\n在狂奔回家的路上，我的脚被什么绊了绊。\n路边佝偻着一个细瘦的身影，背脊在湿透的衣服上凸起。\n“它”抬起头，我才发现是一个女孩，约莫八九岁的样子。\n那是一双怎样的眼睛\n那样的神态，像是将死的老牛，平静而悲哀的看着这个要吃掉它的全世界。\n她的声音很细，大概听出是在说“对不起”\n我低头朝着家走去，脑中那道目光挥之不去。\n站在路口，我看着灯光下密集的雨线，擦了擦头上的水珠。\n雨帘中，一道身影慢慢走回，朝着地上的女孩伸出了手。\n你的家人呢？\n女孩摇了摇头，目光平静的像冬至结冰的玄武湖。\n我也不明白究竟是什么让我向她走了回去，但我清楚，如果今天没有回头，那悲哀的眼神大概会永远消失在那个雨夜。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "插叙：雨夜初遇，我回到那个浑身湿透的女孩身边。"
+      },
+      "options": [
+        {
+          "text": "（拉起她）",
+          "next": "n3_origin"
+        }
+      ]
+    },
+    "n3_origin": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 1,
+      "speaker": "",
+      "background": "apartment_eve",
+      "presentation": {
+        "narrator": "她的父亲在她五岁时在工地失事，母亲是歌舞厅的女郎，马上给她衔接了个新的继父。\n后来她的母亲在花天酒地的时候心梗猝死，继父带着她生活了两年。\n她继父是做汽修生意的，对女孩还算照顾。在她九岁那年，继父认识了一个年轻女人，两人相谈甚欢\n继父隐瞒了她的存在，两人交往了几天后，昨天开车约会的时候出车祸双双殒命。\n我哭笑不得地看着眼前失了魂的小丫头。\n本想着帮她找回家里人，竟然连续遭遇了这么多事吗？\n小孤星，跟着我的话稍微收敛点就行。\n我挂了刮了刮她的鼻子，看着她那白到不正常的皮肤，和发黄的头发丝，不免叹了口气。\n好在养了几年，总算把这病怏怏的身体养好了点。\n木子因，她的娘看过算命，嫌姓李太冲，便把李因改成了木子因。\n如今的木子因的眼睛里那些悲哀被喂养的散去了，虽然和同龄人比，还是少了他们的稚气和生机，但这已经足够了。\n对我而言，她天天能够开心的生活着便好。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "插叙收束：她的身世、改名与十年抚养；回到眼前的木子因。"
+      },
+      "options": [
+        {
+          "text": "（回过神来）",
+          "next": "n_greet"
+        }
+      ]
+    },
+    "n_greet": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 3,
+      "speaker": "木子因",
+      "background": "apartment_eve",
+      "presentation": {
+        "narrator": "夕阳从阳台漏进来，落在她半边脸上。\n我张了张嘴，又停住——我该用哪个『我』的身份来回答她？",
+        "npc_text": "哥哥，你今天怎么了？",
+        "speaker": "木子因",
+        "npc_state": "仍歪着头等我回答，手指无意识地在裙摆上划着圈。"
+      },
+      "intent": {
+        "description": "木子因问候，玩家可夸赞、敷衍，或自由回应；冷淡敷衍会累积违规标签。"
+      },
+      "options": [
+        {
+          "text": "没想到你这么漂亮…",
+          "next": "n_greet_praise"
+        },
+        {
+          "text": "没什么",
+          "next": "n_greet_nothing"
+        }
+      ]
+    },
+    "n_greet_praise": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 4,
+      "speaker": "木子因",
+      "background": "apartment_eve",
+      "presentation": {
+        "narrator": "话一出口我就后悔了。她愣住，睫毛颤了两下，耳尖红得快要滴出血。\n……原来一句夸奖，就能让她开心成这样。",
+        "npc_text": "哥哥……该吃晚饭了。",
+        "speaker": "木子因",
+        "npc_state": "脸颊飞起两团红云，眼神慌乱地垂下去，手指绞着衣角。"
+      },
+      "intent": {
+        "description": "玩家夸赞木子因，她害羞，走向晚餐。"
+      },
+      "effects": {
+        "add_tags": [
+          "shyness",
+          "affection"
+        ]
+      },
+      "options": [
+        {
+          "text": "（摸摸她的头）",
+          "next": "n_dinner_env"
+        }
+      ]
+    },
+    "n_greet_nothing": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 4,
+      "speaker": "木子因",
+      "background": "apartment_eve",
+      "presentation": {
+        "narrator": "『没什么』三个字说完，屋里忽然安静下来。\n她低头去摆碗筷，勺子碰到瓷碗，很轻的一声响。不知道为什么，我觉得那声音有点刺耳。",
+        "npc_text": "哥哥，该吃晚饭了。",
+        "speaker": "木子因",
+        "npc_state": "眉心几不可察地蹙了一下，很快又松展开，只是眼神里那点亮，淡了些。"
+      },
+      "intent": {
+        "description": "玩家对木子因平淡敷衍，她略失落，但仍走向晚餐；此路径累积第一枚违规标签。"
+      },
+      "effects": {
+        "add_tags": [
+          "violation"
+        ],
+        "violation_delta": 1
+      },
+      "options": [
+        {
+          "text": "（移开视线）",
+          "next": "n_dinner_env"
+        }
+      ]
+    },
+    "n_dinner_env": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 5,
+      "speaker": "",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "我环顾这间『家』：她房门半掩，床上叠着校服；阳台晾着两件白衬衫，还在滴水；厨房墙砖洇着经年的油渍。\n她把几盘菜端上来，番茄炒蛋的热气糊住了她的侧脸。是我爱吃的那种咸淡——可我从来没告诉过她。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "承上启下的环境叙事，随后老板来电。"
+      },
+      "options": [
+        {
+          "text": "（环顾四周）",
+          "next": "n_boss_call"
+        }
+      ]
+    },
+    "n_boss_call": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 6,
+      "speaker": "老板",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "筷子刚碰到番茄炒蛋，手机就在腰间震起来。屏幕上『老板』两个字亮着，一下，两下。\n我接起来，那边的声音大得连她都听得见。她的筷子停在半空，没出声。我的胃口忽然就没了。",
+        "npc_text": "明天加班，新版本要赶，你牵头。",
+        "speaker": "老板",
+        "npc_state": "电话外放，语气不容商量。"
+      },
+      "intent": {
+        "description": "老板通知加班，玩家可接受（顺从线）或拒绝（顶撞线，确定性违规）。",
+        "examples": [
+          "好的，我知道了",
+          "我不去",
+          "今天不行",
+          "拒绝加班"
+        ]
+      },
+      "options": [
+        {
+          "text": "好的，我知道了。",
+          "next": "n_boss_accept"
+        },
+        {
+          "text": "（拒绝）我不去。",
+          "next": "n_boss_refuse"
+        }
+      ]
+    },
+    "n_boss_accept": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 7,
+      "speaker": "木子因",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "挂了电话，客厅只剩电视里综艺的笑声。我盯着碗里的饭想着明天的排期，一时没动筷。\n她把凉了的汤端去热了一下，回来先推到我这边。桌下，她的手轻轻覆上我的手背，指尖有点凉，也有点抖。",
+        "npc_text": "辛苦了，哥哥。晚上回来要注意安全，我会在家等着你。",
+        "speaker": "木子因",
+        "npc_state": "桌下，她的手悄悄覆上我的手背，掌心温凉，指尖有点抖。"
+      },
+      "intent": {
+        "description": "玩家接受加班，木子因温柔送别，次日通勤进入 Act2。"
+      },
+      "effects": {
+        "add_tags": [
+          "trust"
+        ],
+        "affinity_delta": 5
+      },
+      "options": [
+        {
+          "text": "（点头）",
+          "next": "n_morning_subway"
+        }
+      ]
+    },
+    "n_boss_refuse": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 7,
+      "speaker": "木子因",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "电话那头静了一瞬，然后是干脆的忙音。几秒后手机又震了一下——离职通知，白底黑字，短得像一句判词。\n我盯着那行字，心里反而没什么波澜。可她的筷子已经放下了，就那么看着我。",
+        "npc_text": "哥哥……你怎么了？",
+        "speaker": "木子因",
+        "npc_state": "担忧地望过来，想开口又咽下，手指攥着衣角。"
+      },
+      "intent": {
+        "description": "玩家拒绝加班，触发离职通知，走向拒绝结局。"
+      },
+      "effects": {
+        "add_tags": [
+          "viol_refuse",
+          "anxious"
+        ],
+        "affinity_delta": -5
+      },
+      "options": [
+        {
+          "text": "（摆手）",
+          "next": "n_evening_end"
+        }
+      ]
+    },
+    "n_evening_end": {
+      "type": "fixed",
+      "kind": "ending",
+      "timeline": 8,
+      "terminal": true,
+      "speaker": "",
+      "background": "apartment_eve",
+      "presentation": {
+        "narrator": "夜色漫进窗。离职通知还亮在屏幕上，谁都没去按灭。\n她收拾完碗筷又坐回来，膝盖并拢，像在等我说点什么。我什么也没说。这条本就不一样的路上，我失去的也许只是一份工作。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "拒绝加班的结局：玩家失去工作，与木子因的平淡夜晚在此收束。"
+      },
+      "default_next": "-1"
+    },
+    "n_bad_doll": {
+      "type": "dynamic",
+      "kind": "scene",
+      "timeline": 2,
+      "init_after": "n_greet",
+      "trigger": {
+        "violation_count": 2
+      },
+      "speaker": "木子因",
+      "background": "night_room",
+      "presentation": {
+        "narrator": "我忽然发现她不对劲。她把碗一只一只叠好，轻轻推到桌角，动作慢得不像她；屋子里只剩冰箱的低鸣，一下，一下。\n灯光下她的脸平静得反常——平静得让我后颈发凉。",
+        "npc_text": "哥哥，问你个事哦——我的生日，是哪天？你收养我的时候，我几岁？还有……我最爱吃的，是什么？",
+        "speaker": "木子因",
+        "npc_state": "面色不变，温柔地、缓慢地开口，像在哄一个要睡的孩子。"
+      },
+      "intent": {
+        "description": "动态『人偶』试探：玩家自由回答木子因的身世三问；答错/编造→坏结局，答对→豁免回正常线。",
+        "must_freeform": true
+      },
+      "default_next": "n_doll_kill"
+    },
+    "n_doll_kill": {
+      "type": "fixed",
+      "kind": "ending",
+      "timeline": 3,
+      "terminal": true,
+      "speaker": "木子因",
+      "background": "night_room",
+      "presentation": {
+        "narrator": "天台，风很冷。栏杆外是整座城市的灯海。她微笑着让我闭上眼——我从那个笑里嗅到一丝不对劲，可已经来不及了。她从身后环住我，水果刀抵上喉间。一下，又一下。\n\n'还我的哥哥……还我的哥哥……'她贴着我的耳边一遍遍呢喃。我费力地睁开眼，看见她的眸子——有泪，有绝望，也有恨，就好像我把她的哥哥吃了似的……\n\n不过，事实确实如此了。\n\n我的意识在血泊里一点点沉下去。耳畔的哭声渐渐远了，最后传来的是玻璃碎裂的声音——可我们家在八楼，怎么会……\n\n我最后看到的，是她从窗台坠下去的背影。长发在夜风里飘荡，泪痕未干，碎玻璃在灯海上空散成寒光。那一瞬间，被永远定格。",
+        "npc_text": "",
+        "speaker": "木子因",
+        "npc_state": "微笑着让我闭上眼，从身后环住我，水果刀抵上喉间。一下，又一下。"
+      },
+      "intent": {
+        "description": "人偶坏结局：试探失败，木子因亲手结束『哥哥』；濒死视角后切坠楼定格背景 doll_fall。"
+      },
+      "default_next": "-1"
+    },
+    "n_doll_spare": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 3,
+      "speaker": "木子因",
+      "background": "night_room",
+      "presentation": {
+        "narrator": "她盯着我看了很久，久到我手心开始出汗。然后她忽然松了口气，眉眼一点点软下来。\n原来她要的，只是我记得。",
+        "npc_text": "……哼，居然还记得。哥哥最讨厌了。去吃饭吧。",
+        "speaker": "木子因",
+        "npc_state": "撇过脸，耳尖却红了。"
+      },
+      "intent": {
+        "description": "玩家答对身世三问，木子因信了，回到正常剧情线。"
+      },
+      "options": [
+        {
+          "text": "（去吃饭吧）",
+          "next": "n_dinner_env"
+        }
+      ],
+      "default_next": "n_dinner_env"
+    },
+    "n_morning_subway": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 8,
+      "speaker": "",
+      "background": "subway",
+      "presentation": {
+        "narrator": "早六点的地铁，人贴着人。我抓着冰凉的扶手，看窗外黑漆漆的隧道一格一格退去。\n又是这条线，又是这班地铁。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "接受加班次日，玩家通勤去公司，进入 Act2。"
+      },
+      "options": [
+        {
+          "text": "（下车）",
+          "next": "n_company_arrive"
+        }
+      ]
+    },
+    "n_company_arrive": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 9,
+      "speaker": "林如夕",
+      "background": "office",
+      "presentation": {
+        "narrator": "公司大楼的玻璃门映出一张疲惫的脸——我愣了半秒才认出那是自己。我连自己的工位在哪层都还不清楚。\n然后，后背被重重一拍。",
+        "npc_text": "前辈！！你今天怎么来这么早！",
+        "speaker": "林如夕",
+        "npc_state": "突然，后背被重重一拍，她几乎贴着耳朵喊。"
+      },
+      "intent": {
+        "description": "林如夕在工位区拍肩招呼玩家，玩家可回应或走开。"
+      },
+      "options": [
+        {
+          "text": "你是…",
+          "next": "n_lin_intro"
+        },
+        {
+          "text": "默默走开",
+          "next": "n_lin_friendly"
+        }
+      ]
+    },
+    "n_lin_intro": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 10,
+      "speaker": "林如夕",
+      "background": "office",
+      "presentation": {
+        "narrator": "她凑得很近，近到我能看清工牌上的名字。黑色短发，眯眯眼笑成两道弯缝；黑色工装的扣子少系了一颗，领带松松地垂着——正经的打扮，被她穿出一种毫不设防的乱。",
+        "npc_text": "我是林如夕呀！前辈你这个大渣男，怎么这么无情……",
+        "speaker": "林如夕",
+        "npc_state": "眼睛亮得过分，带着点撒娇的嗔怪，毫无距离感。"
+      },
+      "intent": {
+        "description": "林如夕自报家门，对前辈的『无情』撒娇式嗔怪。"
+      },
+      "effects": {
+        "add_tags": [
+          "relaxed"
+        ]
+      },
+      "options": [
+        {
+          "text": "（笑）",
+          "next": "n_lin_name"
+        }
+      ]
+    },
+    "n_lin_friendly": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 10,
+      "speaker": "林如夕",
+      "background": "office",
+      "presentation": {
+        "narrator": "工位区渐渐有了人声，键盘声像雨点一样落下来。\n她把手背到身后，脚跟轻轻磕了一下地面，笑得更开了。",
+        "npc_text": "哈哈我就知道前辈最好了！待会带你去认工位~",
+        "speaker": "林如夕",
+        "npc_state": "被回应后笑得更开心，肩膀松下来。"
+      },
+      "intent": {
+        "description": "玩家友好回应林如夕，关系升温。"
+      },
+      "options": [
+        {
+          "text": "（点头）",
+          "next": "n_lin_name"
+        }
+      ]
+    },
+    "n_lin_name": {
+      "type": "fixed",
+      "kind": "scene",
+      "timeline": 10,
+      "speaker": "林如夕",
+      "background": "office",
+      "presentation": {
+        "narrator": "她愣住，举到半空的手忘了放下来，工牌在胸前晃了两下才停。\n……等等，我为什么会知道她的名字？",
+        "npc_text": "诶——？！你怎么会知道是我？！",
+        "speaker": "林如夕",
+        "npc_state": "平日里眯成缝的眼睛倏地睁大，难以置信，随即又咧嘴笑开。"
+      },
+      "intent": {
+        "description": "玩家脱口叫出林如夕的名字，她又惊又喜；本幕暂止，留 fallback 续写。"
+      },
+      "effects": {
+        "add_tags": [
+          "trust"
+        ]
+      },
+      "default_next": "n_act1_placeholder"
+    },
+    "n_act1_placeholder": {
+      "type": "fixed",
+      "kind": "ending",
+      "timeline": 11,
+      "terminal": true,
+      "speaker": "",
+      "background": "city_biz",
+      "presentation": {
+        "narrator": "窗外的商务区亮起第一排灯。手机震了一下，是木子因：『哥哥，几点回来？』\n光标闪了几下，我没有回复。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "第一幕暂止占位；后续线接入后改为正常收束或续写。"
+      },
+      "default_next": "-1"
+    },
+    "-1": {
+      "type": "fixed",
+      "kind": "ending",
+      "terminal": true,
+      "background": "default",
+      "presentation": {
+        "narrator": "（剧终）",
+        "npc_text": "……",
+        "speaker": ""
+      },
+      "intent": {
+        "description": "终局收束节点（terminal sink），所有结局经此收束。"
+      },
+      "default_next": "-1"
+    },
+    "fallback": {
+      "type": "fixed",
+      "kind": "fallback",
+      "background": "default",
+      "presentation": {
+        "narrator": "（她静静地看着你。）",
+        "npc_text": "……",
+        "speaker": "木子因"
+      },
+      "intent": {
+        "description": "兜底闲聊，防死锁。"
+      }
+    }
+  }
+}

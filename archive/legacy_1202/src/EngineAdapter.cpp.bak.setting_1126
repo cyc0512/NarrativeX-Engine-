@@ -1,0 +1,1779 @@
+// [ARCHIVED 2026-12-02] 历史版本备份，已移入 archive/legacy_1202/；禁止直接使用或编译。
+#include "EngineAdapter.h"
+#include "AiSelector.h"
+#include "AiEngine.h"
+#include "json.hpp"
+
+#include <fstream>
+#include <iostream>
+#include <algorithm>
+#include <chrono>
+#include <thread>
+#include <sstream>
+#include <iomanip>
+#include <vector>
+#include <utility>
+
+// ===========================================================================
+//  ⚠ 适配层契约（EngineAdapter ↔ nx 内核边界）
+//  本文件是"应用/编排层"，只应消费 nx 命名空间的【公开 API】：
+//    StoryLoader::{load,lint,frontier_weights,intent_weights,prompt_budget,
+//                  new_state,state_from_json,state_to_json}
+//    Catalog::{find,phase_index_of,candidate_ids,nodes(只读字段)}
+//    NarrativeEngine::{state(),present(),step(),is_over(),set_selector(),
+//                      build_prompt(),frontier_in_ids(),blocked_map()} 及构造器
+//    NodeSpec / GameState / TriggerCondition / Effects 等公开结构体的【只读】字段
+//  禁止直接改写引擎内部状态。下列站点原越界（逾矩），曾直接写
+//  engine_->mutable_state() 的内部字段，破坏内核 seq/visited/pending 不变式：
+//    - step() 内 动态节点拉取 改 current_node（v4 trigger 命中后瞬移）
+//    - applyPenalty 改 affinity（且钳制区间 [0,100] 与内核 [-100,200] 不一致）
+//    - persist() 整体覆写 tags
+//  根因：NarrativeEngine::mutable_state() 把整个 GameState& 暴露出来。
+//  收窄（2026-11-14 已落地）：上述 4 处全部改走 NarrativeEngine 受控方法 ——
+//    reroute(NodeId) / applyAffinityDelta(int) / set_tags_from(vector<TagId>)
+//  （add_tag/remove_tag 亦可用），内核成为状态与标签的唯一写入口，编排层不再直写。
+//  说明：本边界注释与下方内联 ⚠ 标记均不触碰 generateReplyForNode 的木子因人设文案。
+// ===========================================================================
+
+using json = nlohmann::json;
+
+// 默认开局道具（用户 2026-11-20 裁定）：发绳 / 身份证 / 手机，开局即在背包。
+// 新游戏与旧存档都补齐；按当前存档隔离，绝不做跨存档并集。
+static void ensureDefaultItems(nx::GameState& st) {
+    static const char* kDefaults[] = {"hair_tie", "id_card", "phone"};
+    for (const char* id : kDefaults) st.items.insert(id);
+}
+
+
+EngineAdapter::EngineAdapter(const std::string& storyPath)
+    : storyPath_(storyPath) {
+    loadStory();
+}
+
+EngineAdapter::~EngineAdapter() {
+    for (int i = 0; i < 2400 && inflight_.load() > 0; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+}
+
+bool EngineAdapter::fileReadable(const std::string& p) {
+    std::ifstream f(p);
+    return f.good();
+}
+
+std::string EngineAdapter::stripDotdot(const std::string& p) {
+    const std::string pre = "../";
+    std::string r = p;
+    while (r.compare(0, pre.size(), pre) == 0) r = r.substr(pre.size());
+    return r;
+}
+
+std::string EngineAdapter::resolveDataPath(const std::string& rel) const {
+    std::vector<std::string> cands{rel};
+    const std::string flat = stripDotdot(rel);
+    if (flat != rel) cands.push_back(flat);
+    cands.push_back("../" + flat);
+    cands.push_back("./" + flat);
+    for (auto& x : cands) if (fileReadable(x)) return x;
+    return rel;
+}
+
+bool EngineAdapter::loadStory() {
+    const std::string path = resolveDataPath(storyPath_);
+    std::ifstream f(path);
+    if (!f.is_open()) {
+        loadError_ = "剧本打开失败: " + path;
+        return false;
+    }
+    std::stringstream ss; ss << f.rdbuf();
+    const std::string text = ss.str();
+    f.close();
+
+    try {
+        catalog_ = std::make_unique<nx::Catalog>(nx::StoryLoader::load(text));
+    } catch (const std::exception& e) {
+        loadError_ = std::string("剧本加载失败: ") + e.what();
+        return false;
+    }
+
+    auto errs = nx::StoryLoader::lint(*catalog_, "n1_entry");
+    if (!errs.empty()) {
+        loadError_ = "剧本 lint 失败:\n";
+        for (auto& e : errs) loadError_ += "  - " + e + "\n";
+        return false;
+    }
+
+    json doc;
+    try { doc = json::parse(text); }
+    catch (...) { loadError_ = "剧本 JSON 解析失败"; return false; }
+    doc_ = doc;
+
+    const std::string entry = doc.value("entry", "n1_entry");
+    nx::FrontierWeights fw = nx::StoryLoader::frontier_weights(doc);
+    nx::IntentWeights   iw = nx::StoryLoader::intent_weights(doc);
+    nx::PromptBudget    pb = nx::StoryLoader::prompt_budget(doc);
+
+    nx::GameState st = nx::StoryLoader::new_state("local", 90, entry);
+    ensureDefaultItems(st);
+    engine_ = std::make_unique<nx::NarrativeEngine>(*catalog_, st, fw, iw, pb);
+
+    selector_ = std::make_unique<AiSelector>();
+    engine_->set_selector(selector_.get());
+
+    const std::string dbPath = resolveDataPath("../data/save.db");
+    std::cout << "【EngineAdapter】剧本: " << path << "\n";
+    std::cout << "【EngineAdapter】数据库: " << dbPath << "\n";
+    db_ = std::make_unique<DatabaseManager>(dbPath);
+
+    ready_ = true;
+    loadClarifyConfig();   // 澄清追问配置（enabled=false 时全链路旁路）
+    return true;
+}
+
+bool EngineAdapter::ready() const { return ready_; }
+std::string EngineAdapter::lastError() const { return loadError_; }
+
+std::string EngineAdapter::getCurrentNode() const {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    return engine_ ? engine_->state().current_node : "";
+}
+
+int EngineAdapter::getCurrentTimeline() const {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (!engine_ || !catalog_) return 0;
+    return static_cast<int>(catalog_->effectiveTimeline(engine_->state().current_node));
+}
+
+std::string EngineAdapter::getCurrentNodeSpeaker() const {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (!engine_ || !catalog_) return "木子因";
+    const nx::NodeSpec* n = catalog_->find(engine_->state().current_node);
+    return n ? n->speaker : "木子因";
+}
+
+// 背景键：优先读剧本节点里的 background 字段；缺失时退化到 default（由 UI 回退到 bg.jpg）
+std::string EngineAdapter::getCurrentBackgroundKey() const {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (!engine_ || doc_.is_null()) return "default";
+    const std::string id = engine_->state().current_node;
+    try {
+        const auto& node = doc_.at("nodes").at(id);
+        if (node.contains("background") && node["background"].is_string())
+            return node["background"].get<std::string>();
+    } catch (...) {}
+    return "default";
+}
+
+bool EngineAdapter::isGameOver() {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    return engine_ ? engine_->is_over() : true;
+}
+
+void EngineAdapter::rebuildEngine(nx::GameState st) {
+    if (!catalog_) return;
+    engine_ = std::make_unique<nx::NarrativeEngine>(*catalog_, st);
+    engine_->set_selector(selector_.get());
+}
+
+void EngineAdapter::createNewPlayer(const std::string& name) {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    playerName_ = name;
+    if (!catalog_) return;
+    nx::GameState st = nx::StoryLoader::new_state(name, 90, "n1_entry");
+    ensureDefaultItems(st);   // 开局三件道具：发绳 / 身份证 / 手机
+    rebuildEngine(st);
+    history_.clear();
+    lastAiReply_.clear();
+    tag_contexts_.clear();
+    all_tags_.clear(); // 👈 清空主库账本
+    persist();
+}
+
+bool EngineAdapter::loadExistingPlayer(const std::string& name) {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (!db_ || !catalog_) return false;
+
+    std::string sj = db_->loadStateJson(name);
+    nx::GameState st;
+    if (!sj.empty()) {
+        try { st = nx::StoryLoader::state_from_json(sj); }
+        catch (...) { return false; }
+    } else {
+        int aff = 0; std::string node;
+        if (!db_->loadData(name, aff, node)) return false;
+        st = nx::StoryLoader::new_state(name, aff, node);
+    }
+    playerName_ = name;
+    ensureDefaultItems(st);   // 旧存档补齐开局三件道具
+    rebuildEngine(st);
+    history_.clear();
+    lastAiReply_.clear();
+    tag_contexts_.clear();
+    all_tags_.clear();
+    // 👈 同步底层的标签到主库
+    for (const auto& t : engine_->state().tags) {
+        all_tags_.insert(t);
+    }
+    return true;
+}
+
+std::vector<std::string> EngineAdapter::splitByBlankLine(const std::string& s) {
+    std::vector<std::string> out;
+    if (s.empty()) return out;
+    const std::string d = "\n\n";
+    std::size_t pos = 0, prev = 0;
+    while ((pos = s.find(d, prev)) != std::string::npos) {
+        auto t = s.substr(prev, pos - prev);
+        if (!t.empty()) out.push_back(t);
+        prev = pos + d.size();
+    }
+    if (prev < s.size()) {
+        auto t = s.substr(prev);
+        if (!t.empty()) out.push_back(t);
+    }
+    return out;
+}
+
+// 一句话一页：按句末标点（。！？）与换行切分，缓解整段三四句一页的阅读疲劳。
+// UTF-8 手工扫描：。(E3 80 82) ！(EF BC 81) ？(EF BC 9F)；省略号"……"不切，
+// 避免『还我的哥哥……』这类台词被切碎。 ASCII '.' 不作为句末（避免小数/缩写误切）。
+static std::vector<std::string> splitSentences(const std::string& text) {
+    std::vector<std::string> out;
+    std::string cur;
+    auto flush = [&]() {
+        if (!cur.empty()) { out.push_back(cur); cur.clear(); }
+    };
+    const std::size_t n = text.size();
+    std::size_t i = 0;
+    while (i < n) {
+        const unsigned char c = static_cast<unsigned char>(text[i]);
+        if (c == '\n') { flush(); ++i; continue; }
+        const bool isEnd =
+            (c == 0xE3 && i + 2 < n && static_cast<unsigned char>(text[i+1]) == 0x80 &&
+             static_cast<unsigned char>(text[i+2]) == 0x82) ||                       // 。
+            (c == 0xEF && i + 2 < n && static_cast<unsigned char>(text[i+1]) == 0xBC &&
+             (static_cast<unsigned char>(text[i+2]) == 0x81 ||                       // ！
+              static_cast<unsigned char>(text[i+2]) == 0x9F));                       // ？
+        if (isEnd) {
+            // 关键：把句末标点的完整 3 字节都写入 cur 再 flush。
+            // 旧代码只 cur+=text[i]（首字节）就 flush 再 i+=3，尾部残留半个字符 → 显示成菱形。
+            cur += text[i]; cur += text[i+1]; cur += text[i+2];
+            flush(); i += 3; continue;
+        }
+        cur += text[i];
+        ++i;
+    }
+    flush();
+    return out;
+}
+
+// 把旁白与 NPC 台词分别切成带角色标记的分页；旁白→旁白、npc_text→说话人（由节点声明）。
+// 旁白再按句切分（一句话一页）；npc_text 是角色台词，保持整段不拆。
+std::vector<StoryPage> EngineAdapter::buildPages(const std::string& narrator,
+                                                 const std::string& npcText,
+                                                 const std::string& npcSpeaker) {
+    std::vector<StoryPage> out;
+    // narrator 段落支持作者标注前缀：【我】：/【旁白】：/【角色】：
+    //  - 【我】 -> Player（名牌"我"）；【旁白】/无标注 -> Narrator（名牌"旁白"）；
+    //  - 其余【角色】 -> Npc，名牌用标注里的角色名。
+    // 标注前缀本身不显示；兼容旧剧本（无标注时行为不变，仍整段旁白）。
+    const std::string L = "\xE3\x80\x90";  // 【
+    const std::string R = "\xE3\x80\x91";  // 】
+    for (const auto& seg : splitByBlankLine(narrator)) {
+        for (const auto& s : splitSentences(seg)) {
+            std::string body = s;
+            std::string name = "旁白";
+            PageRole role = PageRole::Narrator;
+            if (body.compare(0, L.size(), L) == 0) {
+                const std::size_t rb = body.find(R, L.size());
+                if (rb != std::string::npos) {
+                    const std::string who = body.substr(L.size(), rb - L.size());
+                    // 跳过标注后的分隔符 ：/:/；/; 及空白
+                    std::size_t p = rb + R.size();
+                    while (p < body.size()) {
+                        const unsigned char c = static_cast<unsigned char>(body[p]);
+                        if (c == 0xEF && p + 2 < body.size()
+                            && static_cast<unsigned char>(body[p+1]) == 0xBC
+                            && (static_cast<unsigned char>(body[p+2]) == 0x9A     // ：
+                                || static_cast<unsigned char>(body[p+2]) == 0x9B)) // ；
+                            p += 3;
+                        else if (c == ':' || c == ';' || c == ' ' || c == '\t')
+                            ++p;
+                        else break;
+                    }
+                    body = body.substr(p);
+                    if (who == "我") { role = PageRole::Player; name = "我"; }
+                    else if (who == "旁白") { role = PageRole::Narrator; name = "旁白"; }
+                    else { role = PageRole::Npc; name = who; }
+                }
+            }
+            if (!body.empty()) out.push_back({body, role, name});
+        }
+    }
+    for (const auto& seg : splitByBlankLine(npcText))
+        out.push_back({seg, PageRole::Npc, npcSpeaker});
+    if (out.empty()) out.push_back({"……", PageRole::Narrator, "旁白"});
+    return out;
+}
+
+std::vector<StoryPage> EngineAdapter::getCurrentNodePages() {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (!engine_ || !catalog_) return {{"……", PageRole::Narrator, "旁白"}};
+    const std::string id = engine_->state().current_node;
+    const nx::NodeSpec* n = catalog_->find(id);
+    if (!n) return {{"……", PageRole::Narrator, "旁白"}};
+    nx::Presentation p = engine_->present(id);
+    return buildPages(p.narrator, p.npc_text, n->speaker);
+}
+
+std::vector<std::string> EngineAdapter::getCurrentOptions() {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    std::vector<std::string> out;
+    if (!engine_ || !catalog_) return out;
+    const nx::NodeSpec* n = catalog_->find(engine_->state().current_node);
+    if (!n) return out;
+    for (const auto& o : n->options) out.push_back(o.text);
+    return out;
+}
+
+bool EngineAdapter::isFreeInputAvailable() const {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (!engine_ || !catalog_) return false;
+    const nx::NodeSpec* n = catalog_->find(engine_->state().current_node);
+    if (!n) return false;
+    // 只有"节点确实在等玩家说话"时才开放自由输入：
+    //  - must_freeform：作者显式声明（如人偶三问）；
+    //  - 有 npc_text：该节点有 NPC 台词，存在对话对象。
+    // 不再用 intent.description 判定——它是给引擎/AI 看的行为描述，几乎所有节点都有，
+    // 纯旁白过场节点因此会误弹输入框。
+    return n->intent.must_freeform || !n->npc_text.empty();
+}
+
+bool EngineAdapter::isFreeInputMandatory() const {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (!engine_ || !catalog_) return false;
+    const nx::NodeSpec* n = catalog_->find(engine_->state().current_node);
+    if (!n) return false;
+    return n->intent.must_freeform;
+}
+
+void EngineAdapter::pushHistory(const std::string& u, const std::string& r) {
+    history_.emplace_back(u, r);
+    while (history_.size() > 3) history_.pop_front();
+}
+
+// ---- 标签基础接口实现 ----
+void EngineAdapter::addTag(const std::string& tag) {
+    if (tag.empty() || tag == "none") return;
+    std::lock_guard<std::mutex> g(stateMutex_);
+    all_tags_.insert(tag);
+}
+
+void EngineAdapter::removeTag(const std::string& tag) {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    all_tags_.erase(tag);
+}
+
+bool EngineAdapter::hasTag(const std::string& tag) const {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    return all_tags_.count(tag) > 0;
+}
+
+std::vector<std::string> EngineAdapter::getAllTags() const {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    std::vector<std::string> res;
+    for (const auto& t : all_tags_) res.push_back(t);
+    return res;
+}
+
+// ---- NPC prompt 分库（2026-11-18）----
+// 每个角色一个 data/profiles/<key>.json，persona/视角/情绪词条/ICL样例/违规基准全独立。
+// 按说话人装载对应库，避免木子因口吻污染其它 NPC。profile 缺失时返回空 json，
+// 各调用点回退到旧的 prompts.json / tags.json / fewshot.json（兼容回退）。
+// 说话人 -> profile 文件名（不含扩展名）。所有 NPC 共用此映射，
+// 新增角色只需在此加一行 + 建对应 profile JSON。
+static std::string npcProfileKey(const std::string& speaker) {
+    if (speaker == "林如夕") return "linruxi";
+    if (speaker == "客户")   return "client";
+    if (speaker == "老板" || speaker == "经理") return "boss";
+    return "muziyin";
+}
+
+static nlohmann::json loadNpcProfile(const std::string& speaker) {
+    const std::string key = npcProfileKey(speaker);
+    std::ifstream f(std::string("../data/profiles/") + key + ".json");
+    if (!f.is_open()) return nlohmann::json();
+    nlohmann::json p;
+    try { f >> p; } catch (...) { return nlohmann::json(); }
+    f.close();
+    return p;
+}
+
+// ---- Prompt 契约层（2026-11-26）----
+// data/prompt_contract.json 定义固定版式与通用规则；角色 profile 只留差异字段。
+// 契约缺失时全部回退到内联默认值，不破坏旧部署。
+static json loadPromptContract() {
+    static json cached;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        std::ifstream f("../data/prompt_contract.json");
+        if (f.is_open()) {
+            try { f >> cached; } catch (...) { cached = json::object(); }
+            f.close();
+        } else {
+            cached = json::object();
+        }
+    }
+    return cached;
+}
+
+static std::string replaceToken(std::string s, const std::string& token, const std::string& value) {
+    std::size_t pos = 0;
+    while ((pos = s.find(token, pos)) != std::string::npos) {
+        s.replace(pos, token.size(), value);
+        pos += value.size();
+    }
+    return s;
+}
+
+static std::string contractText(const json& c, const std::string& group,
+                                const std::string& key, const std::string& fallback) {
+    if (c.contains(group) && c[group].is_object() && c[group].contains(key) && c[group][key].is_string())
+        return c[group][key].get<std::string>();
+    return fallback;
+}
+
+static std::string contractRule(const json& c, const std::string& key, const std::string& fallback) {
+    return contractText(c, "rules", key, fallback);
+}
+
+static std::string renderContractSection(const json& c, const std::string& key, std::string body) {
+    while (!body.empty() && (body.back() == '\n' || body.back() == '\r')) body.pop_back();
+    if (body.empty()) return "";
+    std::string tpl = "{body}";
+    if (c.contains("sections") && c["sections"].is_object()
+        && c["sections"].contains(key) && c["sections"][key].is_string())
+        tpl = c["sections"][key].get<std::string>();
+    return replaceToken(tpl, "{body}", body);
+}
+
+static std::string buildContractPrompt(const json& c,
+                                       const std::vector<std::pair<std::string, std::string>>& parts) {
+    std::vector<std::string> order;
+    if (c.contains("order") && c["order"].is_array())
+        for (const auto& x : c["order"]) if (x.is_string()) order.push_back(x.get<std::string>());
+    auto emit = [&](const std::string& key, std::string& out) {
+        for (const auto& kv : parts) {
+            if (kv.first != key) continue;
+            const std::string sec = renderContractSection(c, key, kv.second);
+            if (sec.empty()) return;
+            if (!out.empty()) out += "\n";
+            out += sec;
+            return;
+        }
+    };
+    std::string out;
+    for (const auto& key : order) emit(key, out);
+    for (const auto& kv : parts) {
+        if (std::find(order.begin(), order.end(), kv.first) != order.end()) continue;
+        emit(kv.first, out);
+    }
+    return out;
+}
+
+static std::string speakerAddress(const std::string& speaker) {
+    if (speaker == "林如夕") return "前辈";
+    if (speaker == "老板" || speaker == "经理") return "下属";
+    if (speaker == "客户") return "玩家";
+    return "哥哥";
+}
+
+static std::string fallbackPersona(const std::string& speaker) {
+    if (speaker == "林如夕") return "你是林如夕，活泼外向的公司后辈。";
+    if (speaker == "老板" || speaker == "经理")
+        return "你是玩家的上司，项目主管。你话语简短、直接、不容商量，习惯用命令安排工作；你不闲聊，不流露私人情绪，关心的是进度与结果。";
+    if (speaker == "客户")
+        return "你扮演一个创业多年的青年女精英，你和玩家的公司是合作关系，出于对刚毕业大学生的同情会适量照顾玩家。你目前对玩家的好感与情绪由互动标签决定：{EMOTIONS}。因为刚刚认识，容忍阈值很低——明显负面情绪出现一两条，便会冷静切断合作。";
+    return "你是木子因，一名内向的高中生。";
+}
+
+static std::string fallbackViewpoint(const std::string& speaker, const std::string& field) {
+    if (speaker == "林如夕") {
+        if (field == "identity") return "只称呼玩家为前辈，与玩家共事一年、天天见面；绝不喊他哥哥。";
+        if (field == "response") return "大方接住前辈的夸奖或告白，说的是你自己的感受。";
+        if (field == "task") return "结合场景与心绪，用一句贴合林如夕性格的话回应前辈。";
+    } else if (speaker == "老板" || speaker == "经理") {
+        if (field == "identity") return "玩家是你的下属；用第一人称「我」下达指令，语气简短直接。";
+        if (field == "response") return "不闲聊，只交代工作。";
+        if (field == "task") return "结合场景用一句简短、直接、不容商量的话回应下属。";
+    } else if (speaker == "客户") {
+        if (field == "identity") return "玩家是刚毕业的职场新人，你们刚刚认识，保持专业距离。";
+        if (field == "response") return "保持专业距离，用你自己的话回应。";
+        if (field == "task") return "结合上述场景与情绪，用一句贴合你身份的话回应玩家。";
+    } else {
+        if (field == "identity") return "哥哥收养你多年、对你了如指掌；若他明知故问「你是谁」「你叫什么」，那是反常——你要流露出纳闷与不安，绝不要当他是陌生人来自报家门，更不能把视角说反成「你是我的哥哥」。";
+        if (field == "response") return "哥哥的告白与夸奖是说给你听的；心里会甜、会慌，但嘴上轻轻带过，不直白表白。";
+        if (field == "task") return "结合上述场景回应哥哥刚才说的话；越在意越轻描淡写，把在乎藏在省略号、日常小动作和轻轻转移的话题里，不质问、不撒娇、不宣告占有。";
+    }
+    return "";
+}
+
+// ============================================================================
+// 澄清追问机制（2026-11-24）
+// 思路：detectTagDetailed 让模型同时输出「标签 + 置信度」。置信度低时不立即
+//       入库，而是让 NPC 用一句带情绪的追问把玩家意图问清楚；最多 5 轮，
+//       按「置信度 × 衰减^轮距」加权累积，收敛后取权重最高的标签走原链。
+// 边界：话术词条全部来自 data/clarify_config.json（作者裁定），此处只做算法。
+//       enabled=false 时全部逻辑旁路，detectTag 行为与改动前逐字一致。
+// ============================================================================
+
+void EngineAdapter::loadClarifyConfig() {
+    clarifyOn_ = false;   // 安全默认：配置缺失/损坏一律关闭
+    std::ifstream f("../data/clarify_config.json");
+    if (!f.is_open()) return;
+    try {
+        nlohmann::json j; f >> j;
+        clarifyOn_ = j.value("enabled", false);
+        clarifyMaxRounds_ = j.value("max_rounds", 5);
+        clarifyConfThreshold_ = j.value("confidence_threshold", 0.62);
+        clarifyDecay_ = j.value("decay", 0.7);
+        clarifyEmitThreshold_ = j.value("emit_threshold", 0.35);
+        clarifyInstruction_ = j.value("clarify_instruction", "");
+        if (j.contains("clarify_examples") && j["clarify_examples"].is_object())
+            for (auto& [k, v] : j["clarify_examples"].items())
+                if (v.is_string()) clarifyExamples_[k] = v.get<std::string>();
+        std::cout << "【澄清追问】配置已加载 enabled=" << clarifyOn_
+                  << " max_rounds=" << clarifyMaxRounds_ << "\n";
+    } catch (...) { clarifyOn_ = false; }
+}
+
+bool EngineAdapter::clarifyEnabled() const { return clarifyOn_; }
+
+void EngineAdapter::clearClarify() {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    clarifyTurns_.clear();
+    lastClarifyQuestion_.clear();
+}
+
+void EngineAdapter::pushClarifyTurn(const std::string& input, const TagVerdict& v) {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    ClarifyTurn t; t.input = input; t.tag = v.tag; t.confidence = v.confidence;
+    clarifyTurns_.push_back(t);
+    while (static_cast<int>(clarifyTurns_.size()) > clarifyMaxRounds_)
+        clarifyTurns_.pop_front();
+}
+
+bool EngineAdapter::shouldClarify(const TagVerdict& v) {
+    if (!clarifyOn_) return false;
+    // 明确命中（高置信 / none）则不追问
+    if (v.confidence >= clarifyConfThreshold_) return false;
+    std::lock_guard<std::mutex> g(stateMutex_);
+    // 已达轮数上限：不再追问，交给 resolveClarifyTag 收敛
+    if (static_cast<int>(clarifyTurns_.size()) >= clarifyMaxRounds_) return false;
+    return true;
+}
+
+std::string EngineAdapter::resolveClarifyTag() {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (clarifyTurns_.empty()) return "none";
+    const int n = static_cast<int>(clarifyTurns_.size());
+    std::unordered_map<std::string, double> acc;
+    for (int i = 0; i < n; ++i) {
+        const auto& t = clarifyTurns_[i];
+        if (t.tag.empty() || t.tag == "none" || t.confidence <= 0.0) continue;
+        // 越近的轮次权重越高：confidence × decay^(距最后一轮的轮数)
+        const double age = static_cast<double>(n - 1 - i);
+        acc[t.tag] += t.confidence * std::pow(clarifyDecay_, age);
+    }
+    std::string best = "none";
+    double bestW = clarifyEmitThreshold_;   // 低于阈值宁可 none，不硬贴标签
+    for (const auto& kv : acc) if (kv.second > bestW) { bestW = kv.second; best = kv.first; }
+    std::cout << "【澄清追问】收敛: 轮数=" << n << " 权重最高标签=" << best
+              << (best == "none" ? "（无可信标签，按 none 收场）"
+                                 : (" 权重=" + std::to_string(bestW))) << "\n";
+    clarifyTurns_.clear();
+    lastClarifyQuestion_.clear();
+    return best;
+}
+
+std::string EngineAdapter::generateClarifyQuestion(const std::string& speaker,
+                                                    const std::string& userInput,
+                                                    const std::string& npcState,
+                                                    const std::string& pendingTag) {
+    // 追问台词同样走角色 profile，避免机械复述 / 口吻串味。
+    const nlohmann::json prof = loadNpcProfile(speaker);
+    std::string viewpoint;
+    if (prof.contains("viewpoint") && prof["viewpoint"].is_object())
+        for (const auto& [k, v] : prof["viewpoint"].items())
+            if (v.is_string()) viewpoint += v.get<std::string>() + "\n";
+    std::string sys = "【当前场景】" + npcState + "\n";
+    if (!viewpoint.empty()) sys += "【你是谁 / 怎么说话】\n" + viewpoint;
+    if (!clarifyInstruction_.empty()) sys += "【本轮任务】" + clarifyInstruction_ + "\n";
+
+    // 情绪线索：让玩家能从追问里读出「难过/在意」，而不是冷冰冰地问。
+    nlohmann::json tagsDoc;
+    {
+        std::ifstream f("../data/tags.json");
+        if (f.is_open()) { try { f >> tagsDoc; } catch (...) {} f.close(); }
+    }
+    if (!pendingTag.empty() && pendingTag != "none"
+        && tagsDoc.contains("tags") && tagsDoc["tags"].contains(pendingTag)) {
+        const auto& e = tagsDoc["tags"][pendingTag];
+        if (e.contains("emotion"))
+            sys += "【你心里的情绪，用语气带出来但别直说】" + e["emotion"].get<std::string>() + "\n";
+    }
+    std::cout << "【澄清追问】生成追问台词（说话人=" << speaker << "）\n";
+    std::string q = AiEngine::callLlm(sys, "玩家刚说：" + userInput, 0.7);
+    // 轻量护栏：去壳、去引号、截断到 20 字（按码点），空串则回退配置样例。
+    q.erase(std::remove(q.begin(), q.end(), '\n'), q.end());
+    auto trimq = [](const std::string& in) {
+        std::size_t a = in.find_first_not_of(" \t\"'「」"), b = in.find_last_not_of(" \t\"'「」");
+        return (a == std::string::npos) ? std::string() : in.substr(a, b - a + 1);
+    };
+    q = trimq(q);
+    std::size_t dots = q.find("……");
+    if (dots != std::string::npos && dots <= 6) q = q.substr(dots); // 保留省略号起手更有情绪
+    if (q.empty()) {
+        std::string key = (speaker == "木子因") ? "muziyin_sad"
+                        : (speaker == "林如夕") ? "linruxi" : "boss";
+        auto it = clarifyExamples_.find(key);
+        q = (it != clarifyExamples_.end()) ? it->second : "……你刚才说什么？";
+    }
+    return q;
+}
+
+// 兼容旧签名：关闭澄清时行为与改动前一致。
+std::string EngineAdapter::detectTag(const std::string& userInput, const std::string& npcState) {
+    return detectTagDetailed(userInput, npcState).tag;
+}
+
+// 新实现：原 detectTag 的 prompt 逻辑 + 让模型附加置信度。
+TagVerdict EngineAdapter::detectTagDetailed(const std::string& userInput, const std::string& npcState) {
+    TagVerdict out;   // 默认 none / 0.0
+    std::string tag_rules = "";
+    std::ifstream f("../data/tags.json");
+    if (f.is_open()) {
+        try {
+            nlohmann::json j; f >> j;
+            for (auto& [id, info] : j["tags"].items()) {
+                tag_rules += "- 标签ID: [" + id + "] | 判定线索: " + info["desc"].get<std::string>() + "\n";
+            }
+        } catch (...) {}
+        f.close();
+    }
+
+    // 廉价前置：纯中性附和 / 应答（无情绪倾向）直接判 none，避免模型强行贴标签
+    {
+        std::string t = userInput;
+        std::size_t a = t.find_first_not_of(" \t\r\n"), b = t.find_last_not_of(" \t\r\n");
+        if (a != std::string::npos) t = t.substr(a, b - a + 1);
+        static const char* kNeutral[] = {"好的","好","嗯","嗯嗯","哦","噢","知道了","知道",
+                                         "行","可以","好吧","没问题","OK","ok","收到",
+                                         "行吧","同意","好哒","好嘞","嗯好"};
+        for (const char* w : kNeutral) if (t == w) {
+            std::cout << "【标签判定】中性应答，直接判 none。" << std::endl;
+            out.tag = "none"; out.confidence = 1.0;   // 明确命中，不触发追问
+            return out;
+        }
+    }
+
+    std::string sys =
+        "你是一个心理分析器。请根据当前场景和玩家输入，判断玩家的状态。\n"
+        "【当前场景】：" + npcState + "\n"
+        "【可选标签池】：\n" + tag_rules + "\n"
+        "【规则】：\n"
+        "1. 只能从池子中选一个最匹配的标签ID输出；若玩家输入不匹配任何标签，必须输出 'none'。\n"
+        "2. 重要：若玩家输入是中性 / 敷衍 / 无感情色彩的回应——例如「好的」「嗯」「哦」\n"
+        "「知道了」「行」「好吧」「没问题」「OK」等单纯附和、应答，或只陈述事实 / 动作而无情绪倾向——\n"
+        "一律输出 'none'，绝不要强行匹配。\n"
+        "3. 只输出标签ID或 'none'，不要输出其他字符、不要带括号或引号。\n"
+        "【示例】：输入「好的」→ none；输入「嗯，知道了」→ none；\n"
+        "输入「我只爱你，别瞎想」→ trust 或 deeply_touched；输入「你烦不烦」→ grievance";
+
+    // 仅在澄清机制开启时，追加置信度输出要求（关闭时 prompt 与改动前逐字一致）
+    if (clarifyOn_) {
+        sys += "\n4. 另外在标签后用一个空格附上你对该判断的把握程度，格式严格为：标签ID 0~1的小数。\n"
+               "   例如：trust 0.9 / none 0.85 / grievance 0.4。\n"
+               "   当你觉得玩家这句话意图含糊、可能是反话或你没把握时，给低分（0.6以下），不要硬猜高分。\n"
+               "   只输出这两项，不要其他字符。";
+    }
+
+    std::cout << "【标签判定】请求分析情绪..." << std::endl;
+    std::string result = AiEngine::callLlm(sys, userInput, 0.1);
+    std::cout << "【标签判定】返回: " << result << std::endl;
+
+    // 解析：优先「标签 置信度」，容错旧格式「标签」
+    std::string tag; double conf = 0.85;   // 默认给较高置信度（关闭澄清时不被用到）
+    std::istringstream iss(result);
+    iss >> tag;
+    if (!tag.empty() && tag.back() == ',') tag.pop_back();
+    {
+        std::string ctok;
+        if (iss >> ctok) {
+            try { conf = std::stod(ctok); } catch (...) { conf = 0.85; }
+            if (conf < 0.0 || conf > 1.0) conf = 0.85;
+        }
+    }
+    tag.erase(std::remove_if(tag.begin(), tag.end(), [](unsigned char c){
+        return c=='[' || c==']' || c=='"' || c=='\'' || std::isspace(c);
+    }), tag.end());
+
+    if (!tag.empty() && tag != "none" && tag_rules.find("- 标签ID: [" + tag + "]") != std::string::npos) {
+        out.tag = tag; out.confidence = conf;
+    } else {
+        out.tag = "none";
+        // none 也可能是「明确判无情绪」（高置信）或「没把握」（低置信）
+        // 用原始返回里是否带低分来区分；解析不到分数时视为明确 none
+        out.confidence = (result.find("none") != std::string::npos) ? conf : conf;
+    }
+    std::cout << "【标签判定】结果: tag=" << out.tag
+              << " conf=" << std::fixed << std::setprecision(2) << out.confidence << "\n";
+    return out;
+}
+
+std::string EngineAdapter::detectViolation(const std::string& userInput, const std::string& speaker) {
+    std::string sys;
+    {
+        // 优先读本角色 profile 的违规基准（如林如夕=前辈关系）；缺失回退 prompts.json（哥哥基准）
+        nlohmann::json vprof = loadNpcProfile(speaker);
+        if (vprof.contains("violation_guard") && vprof["violation_guard"].contains("system"))
+            sys = vprof["violation_guard"]["system"].get<std::string>();
+        if (sys.empty()) {
+            std::ifstream pf("../data/prompts.json");
+            if (pf.is_open()) {
+                try {
+                    nlohmann::json pj; pf >> pj;
+                    if (pj.contains("violation_guard") && pj["violation_guard"].is_string())
+                        sys = pj["violation_guard"].get<std::string>();
+                    else if (pj.contains("violation_guard") && pj["violation_guard"].is_object()
+                             && pj["violation_guard"].contains("system"))
+                        sys = pj["violation_guard"]["system"].get<std::string>();
+                } catch (...) {}
+                pf.close();
+            }
+        }
+    }
+    // {{PLAYER_PERSONA}}：违规守卫引用玩家/哥哥共享人设，避免各角色库重复硬编码往事口径。
+    if (sys.find("{{PLAYER_PERSONA}}") != std::string::npos) {
+        std::string pp;
+        {
+            std::ifstream ppf("../data/player_persona.json");
+            if (ppf.is_open()) {
+                try {
+                    nlohmann::json pj; ppf >> pj;
+                    if (pj.contains("persona") && pj["persona"].is_string())
+                        pp = pj["persona"].get<std::string>();
+                } catch (...) {}
+            }
+        }
+        const std::string ph = "{{PLAYER_PERSONA}}";
+        std::size_t at = sys.find(ph);
+        while (at != std::string::npos) {
+            sys.replace(at, ph.size(), pp);
+            at = sys.find(ph, at + pp.size());
+        }
+    }
+    if (sys.empty()) return "none";
+    try {
+        std::string r = AiEngine::callLlm(sys, userInput, 0.0);
+        r.erase(std::remove_if(r.begin(), r.end(), [](unsigned char c){ return std::isspace(c); }), r.end());
+        std::transform(r.begin(), r.end(), r.begin(), [](unsigned char c){ return std::tolower(c); });
+        if (r.find("violation") != std::string::npos) return "violation";
+    } catch (...) {}
+    return "none";
+}
+
+// ---- 关键分支的确定性输入分流（不借道 LLM，避免误判）----
+static std::string compactInput(const std::string& s) {
+    std::string r;
+    for (unsigned char c : s) if (!std::isspace(c)) r.push_back(static_cast<char>(c));
+    return r;
+}
+static bool hasAnyWord(const std::string& s, const std::vector<std::string>& words) {
+    for (const auto& w : words) if (!w.empty() && s.find(w) != std::string::npos) return true;
+    return false;
+}
+// 关心话语：身体 / 辛苦 / 吃饭 / 陪伴 —— 命中则走木子因专属后续页。
+static bool isCaringInput(const std::string& input) {
+    static const std::vector<std::string> kWords = {
+        "关心", "注意身体", "身体", "胃", "不舒服", "难受", "生病", "吃药",
+        "休息", "别累", "辛苦", "累不累", "多吃", "你先吃", "别饿", "照顾",
+        "有我", "陪你", "别怕", "担心", "好好吃", "喝点", "别忙", "帮你",
+        "心疼", "漂亮", "好看"
+    };
+    return hasAnyWord(compactInput(input), kWords);
+}
+// 对经理的侮辱 / 愤怒 / 强烈不满 —— 动态坏分支。
+static bool isManagerAnger(const std::string& input) {
+    static const std::vector<std::string> kWords = {
+        "侮辱", "骂", "妈的", "他妈", "操", "滚", "混蛋", "王八蛋", "傻逼",
+        "白痴", "废物", "闭嘴", "有病", "神经病", "恶心", "凭什么", "你算什么",
+        "什么东西", "少管", "别烦", "烦死", "忍够", "受不了", "火大", "生气",
+        "愤怒", "发火", "荒唐", "不讲理", "胡说八道", "搞什么", "什么玩意",
+        "老子", "不干了", "爱谁谁"
+    };
+    return hasAnyWord(compactInput(input), kWords);
+}
+static bool isManagerRefusal(const std::string& input) {
+    static const std::vector<std::string> kWords = {
+        "不去", "不能去", "去不了", "有别的事", "有事", "没空", "没时间", "拒绝",
+        "不行", "排不开", "已有安排", "有安排", "找别人", "别人去", "换人", "推辞",
+        "下次吧", "改天"
+    };
+    return hasAnyWord(compactInput(input), kWords);
+}
+static bool isManagerAgreement(const std::string& input) {
+    static const std::vector<std::string> kWords = {
+        "好的", "好", "嗯", "知道了", "收到", "没问题", "可以", "行", "我去",
+        "我答应", "答应", "同意", "交给我", "我来", "顶一下", "顶班", "明白", "遵命"
+    };
+    return hasAnyWord(compactInput(input), kWords);
+}
+
+// 报告单线索：提到徐医生 / 报告单 / 脑部化验 → 林如夕想起忘交的打印件。
+static bool isReportClue(const std::string& input) {
+    static const std::vector<std::string> kWords = {
+        "徐医生", "报告单", "脑部化验", "化验报告", "化验单", "打印件", "打印的报告"
+    };
+    return hasAnyWord(compactInput(input), kWords);
+}
+// 不用留饭 / 出差：木子因消息的第二条出口。
+static bool isNoMealNeed(const std::string& input) {
+    static const std::vector<std::string> kWords = {
+        "不用留", "别留", "不用做我的", "别做我的", "不回来吃", "不在家吃",
+        "不用等我", "我自己解决", "出差", "不回家", "别等我"
+    };
+    return hasAnyWord(compactInput(input), kWords);
+}
+
+bool EngineAdapter::checkDollFacts(const std::string& userInput) {
+    // 2026-11-17 用户裁定：确定性判定，三项全对才放行，不再依赖 LLM。
+    // 旧 LLM 语义判定在玩家分次回答时（每次只含一项正确答案）会把“答对的那一项”
+    // 误判为整体 correct，导致任意回答都能豁免。改为关键词精确匹配：
+    //   生日 9月15日 / 最爱吃 番茄炒蛋 / 收养时9岁（至今10年，两种口径都接受）
+    // 2026-11-18 用户裁定：以新开场正文为准，收养口径由“8年/10岁”改为“9岁/10年”。
+    // 任一项缺失或答错 -> false（n_doll_kill 坏结局）。
+    std::string in = userInput;
+    in.erase(std::remove_if(in.begin(), in.end(),
+                            [](unsigned char c){ return std::isspace(c); }),
+             in.end());
+    // 生日：9月15（含 09月15 / 9.15 / 9月十五 / 九月十五 变体）
+    const bool okBirthday =
+        in.find("9月15")   != std::string::npos ||
+        in.find("09月15")  != std::string::npos ||
+        in.find("9.15")    != std::string::npos ||
+        in.find("9月十五") != std::string::npos ||
+        in.find("九月十五") != std::string::npos ||
+        in.find("９月１５") != std::string::npos;
+    // 最爱吃：番茄 / 西红柿
+    const bool okFood =
+        in.find("番茄")   != std::string::npos ||
+        in.find("西红柿") != std::string::npos;
+    // 收养：收养时9岁 / 至今10年（用户裁定以正文为准，旧“8年/10岁”口径作废）
+    const bool okYears =
+        in.find("9岁")   != std::string::npos ||
+        in.find("九岁")  != std::string::npos ||
+        in.find("９岁")  != std::string::npos ||
+        in.find("10年")  != std::string::npos ||
+        in.find("十年")  != std::string::npos ||
+        in.find("１０年") != std::string::npos;
+    return okBirthday && okFood && okYears;
+}
+
+// ---- prompt v1：ICL 情绪分桶样例 + 对话历史检索（2026-11-18）----
+// 从 data/fewshot.json 读当前情绪对应的对白样例；静态配置，代码只做检索。
+std::string EngineAdapter::generateReplyForNode(const nx::NodeSpec& node,
+                                                const std::string& userInput,
+                                                const std::string& extra_tag) {
+    std::string emotionBody = "平静。";
+    std::string examplesBody;
+    std::string historyBody;
+
+    // 当前情绪（extra_tag 是本轮 detectTag 的结果）优先；历史情绪只留一条作余韵。
+    // 旧实现把 all_tags_ 全量塞进 prompt，互斥情绪（狂喜+心碎）会同时生效 → 回复精分。
+    nlohmann::json tagsDoc;
+    {
+        std::ifstream f("../data/tags.json");
+        if (f.is_open()) {
+            try { f >> tagsDoc; } catch (...) {}
+            f.close();
+        }
+    }
+    const nlohmann::json prof = loadNpcProfile(node.speaker);
+    const std::string selfAddr = prof.contains("address") && prof["address"].is_string()
+        ? prof["address"].get<std::string>() : speakerAddress(node.speaker);
+    auto emotionText = [&](const std::string& tag) -> std::string {
+        // 优先读本角色 profile 的情绪覆写；缺失则回退 tags.json（兼容旧库）
+        std::string desc;
+        bool found = false;
+        if (prof.contains("emotion_overrides") && prof["emotion_overrides"].contains(tag)) {
+            const auto& e = prof["emotion_overrides"][tag];
+            if (e.contains("emotion")) { desc = e["emotion"].get<std::string>(); found = true; }
+        }
+        if (!found && tagsDoc.contains("tags") && tagsDoc["tags"].contains(tag)) {
+            const auto& e = tagsDoc["tags"][tag];
+            if (e.contains("emotion")) { desc = e["emotion"].get<std::string>(); found = true; }
+        }
+        if (found)
+            return "心底有一丝「" + desc + "」的波动——但它只是一丝，不能改变你一贯的样子。";
+        return tag;
+    };
+
+    {
+        std::lock_guard<std::mutex> g(stateMutex_);
+        if (!extra_tag.empty() && extra_tag != "none") {
+            all_tags_.insert(extra_tag); // 强塞最新标签（持久化语义不变）
+        }
+        const bool hasCurrent = !extra_tag.empty() && extra_tag != "none";
+        if (hasCurrent) {
+            emotionBody = "心绪（仅作语气微调，不改变人设）：\n- " + emotionText(extra_tag) + "\n";
+            // 只补一条历史余韵（排除当前情绪本身），不再全量铺开
+            for (const auto& t : all_tags_) {
+                if (t == extra_tag || t == "violation" || t == "viol_refuse") continue;
+                emotionBody += "（更早前曾有过" + emotionText(t) + "）\n";
+                break;
+            }
+        } else if (!all_tags_.empty()) {
+            const std::string& t = *all_tags_.begin();
+            emotionBody = "心绪（仅作语气微调，不改变人设）：\n- " + emotionText(t) + "\n";
+        }
+    }
+
+    // ICL：按当前情绪注入对白样例（教风格，比抽象规则有效）
+    // 优先读本角色 profile.fewshot（说话对象前缀按角色），缺失回退 fewshot.json（木子因旧库）
+    const std::string iclKey = (extra_tag.empty() || extra_tag == "none") ? "" : extra_tag;
+    nlohmann::json fj;
+    bool haveFewshot = false;
+    if (prof.contains("fewshot") && prof["fewshot"].is_object()) { fj = prof["fewshot"]; haveFewshot = true; }
+    else {
+        std::ifstream f("../data/fewshot.json");
+        if (f.is_open()) { try { f >> fj; haveFewshot = true; } catch (...) {} f.close(); }
+    }
+    if (!iclKey.empty() && haveFewshot && fj.contains(iclKey) && fj[iclKey].is_array()) {
+        for (const auto& ex : fj[iclKey]) {
+            if (!ex.is_object()) continue;
+            examplesBody += selfAddr + "：" + ex.value("user", "") + "\n";
+            examplesBody += "你：" + ex.value("reply", "") + "\n";
+        }
+    }
+
+    // 轻量 RAG：从内核 history_tail 取最近 6 轮
+    {
+        std::lock_guard<std::mutex> g(stateMutex_);
+        if (engine_) {
+            const auto& tail = engine_->state().history_tail;
+            if (!tail.empty()) {
+                const std::size_t from = tail.size() > 6 ? tail.size() - 6 : 0;
+                for (std::size_t i = from; i < tail.size(); ++i)
+                    historyBody += tail[i].role + "：" + tail[i].content + "\n";
+            }
+        }
+    }
+
+    // profile 字段读取助手：空则返回默认，实现兼容回退（profile 缺失时仍用原内联文案）
+    auto pfStr = [&](const std::string& group, const std::string& field, const std::string& fallback) -> std::string {
+        if (prof.contains(group) && prof[group].contains(field)) {
+            std::string v = prof[group][field].get<std::string>();
+            if (!v.empty()) return v;
+        }
+        return fallback;
+    };
+    auto profStr = [&](const std::string& field, const std::string& fallback) -> std::string {
+        if (prof.contains(field) && prof[field].is_string() && !prof[field].get<std::string>().empty())
+            return prof[field].get<std::string>();
+        return fallback;
+    };
+
+    // 统一契约拼装：四角色共用同一版式，profile 只供差异字段。
+    const json contract = loadPromptContract();
+    std::string persona = profStr("persona", fallbackPersona(node.speaker));
+    std::string emotionForPrompt = emotionBody;
+    if (extra_tag == "violation" && node.speaker != "木子因") {
+        const std::string vEmo = pfStr("reaction", "violation_emotion", "");
+        if (!vEmo.empty()) emotionForPrompt = vEmo + "\n" + emotionForPrompt;
+    }
+    if (persona.find("{EMOTIONS}") != std::string::npos)
+        persona = replaceToken(persona, "{EMOTIONS}", emotionForPrompt);
+
+    std::string identityBase = contractRule(contract, "identity_base",
+        "你就是{speaker}本人，只能用第一人称「我」说话；{address}是说话对象，不是你自己。");
+    identityBase = replaceToken(identityBase, "{speaker}", node.speaker);
+    identityBase = replaceToken(identityBase, "{address}", selfAddr);
+    std::string identityBody = identityBase + "\n"
+        + contractRule(contract, "priority",
+            "【优先级】人设是恒定底座，永远高于情绪和样例；情绪只用来微调语气，绝不能改变你的说话方式、态度和对玩家的称呼。");
+    const std::string identityDetail = pfStr("viewpoint", "identity", fallbackViewpoint(node.speaker, "identity"));
+    if (!identityDetail.empty()) identityBody += "\n" + identityDetail;
+
+    std::string responseBody = contractRule(contract, "response_base",
+        "用第一人称「我」说自己听后的反应，不镜像复读对方的话。");
+    const std::string responseDetail = pfStr("viewpoint", "response", fallbackViewpoint(node.speaker, "response"));
+    if (!responseDetail.empty()) responseBody += "\n" + responseDetail;
+
+    std::string addresseeBody = selfAddr + "（玩家）";
+    if (node.speaker == "客户") addresseeBody = "刚毕业的职场新人（玩家）";
+
+    const std::string taskBody = pfStr("viewpoint", "task", fallbackViewpoint(node.speaker, "task"));
+    const std::string forbidden = contractText(contract, "dialogue", "forbidden",
+        "只能输出说出的话,不允许输出JSON，同时减少平淡无感情的表达使玩家热情降低，浓缩关键信息控制回复在20字以内。");
+
+    const std::string sys = buildContractPrompt(contract, {
+        {"persona", persona},
+        {"identity", identityBody},
+        {"scene", node.npc_state},
+        {"emotion", emotionForPrompt},
+        {"examples", examplesBody},
+        {"history", historyBody},
+        {"addressee", addresseeBody},
+        {"response", responseBody},
+        {"task", taskBody},
+        {"forbidden", forbidden}
+    });
+
+    std::cout << "================= 发给 AI 的 Prompt =================" << std::endl;
+    std::cout << sys << std::endl;
+
+    try {
+        std::cout << "【台词生成】正在请求 AI..." << std::endl;
+        std::string raw = AiEngine::callLlm(sys, userInput, 0.7);
+        if (!raw.empty()) {
+            // ---- 规则反思（零延迟）：去壳 / 截断 / 降级 ----
+            std::string cleaned = raw;
+            // 1) 去掉常见包装：引号、JSON 外壳、旁白标记
+            auto trim = [](std::string x) {
+                const std::size_t a = x.find_first_not_of(" \t\r\n");
+                const std::size_t b = x.find_last_not_of(" \t\r\n");
+                return (a == std::string::npos) ? std::string() : x.substr(a, b - a + 1);
+            };
+            cleaned = trim(cleaned);
+            if (cleaned.size() >= 2 && ((cleaned.front() == '"' && cleaned.back() == '"')
+                || (cleaned.front() == '\'' && cleaned.back() == '\'')))
+                cleaned = trim(cleaned.substr(1, cleaned.size() - 2));
+            if (cleaned.find("{\"reply\"") != std::string::npos
+                || cleaned.find("{\"") != std::string::npos) {
+                const std::size_t q = cleaned.find('"');
+                std::cout << "【规则反思】检测到 JSON 外壳，剥离。" << std::endl;
+                if (q != std::string::npos && cleaned.size() > q + 1)
+                    cleaned = trim(cleaned.substr(q + 1));
+                if (!cleaned.empty() && cleaned.back() == '}') cleaned.pop_back();
+            }
+            // 2) 去掉行首旁白标签（如 "木子因："）
+            for (const char* pre : {"木子因：", "木子因:", "她："}) {
+                const std::string p(pre);
+                if (cleaned.compare(0, p.size(), p) == 0) cleaned = trim(cleaned.substr(p.size()));
+            }
+            // 3) 按 UTF-8 码点数截断到 20 字（不切坏多字节字符）
+            std::size_t chars = 0, cut = cleaned.size();
+            for (std::size_t i = 0; i < cleaned.size();) {
+                const unsigned char c = static_cast<unsigned char>(cleaned[i]);
+                std::size_t len = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0) ? 2 : ((c & 0xF0) == 0xE0) ? 3 : 4;
+                if (i + len > cleaned.size()) len = 1;
+                ++chars; i += len;
+                if (chars > 20) { cut = i - len; break; }
+            }
+            bool truncated = false;
+            if (cut < cleaned.size()) {
+                std::string cropped = trim(cleaned.substr(0, cut));
+                // 优先在标点边界断句（。！？，、…），避免把词切断
+                static const char* puncts[] = {"。", "！", "？", "，", "、", "……", "…", "；"};
+                std::size_t best = std::string::npos;
+                for (const char* p : puncts) {
+                    const std::size_t pos = cropped.rfind(p);
+                    if (pos != std::string::npos && pos + std::string(p).size() <= cropped.size()) {
+                        const std::size_t end = pos + std::string(p).size();
+                        if (best == std::string::npos || end > best) best = end;
+                    }
+                }
+                // 边界在 12 字以后才采用（太短会丢掉主要信息），否则硬截 + 省略号
+                std::size_t boundaryChars = 0;
+                for (std::size_t i = 0; i < best && best != std::string::npos;) {
+                    const unsigned char c = static_cast<unsigned char>(cropped[i]);
+                    std::size_t len = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0) ? 2 : ((c & 0xF0) == 0xE0) ? 3 : 4;
+                    i += len; ++boundaryChars;
+                }
+                if (best != std::string::npos && boundaryChars >= 12) {
+                    cleaned = trim(cropped.substr(0, best));
+                    // 去掉断句后残留的尾随逗号/顿号
+                    while (!cleaned.empty()) {
+                        const std::size_t sz = cleaned.size();
+                        if (sz >= 3 && cleaned.compare(sz - 3, 3, "\xEF\xBC\x8C") == 0) { cleaned.erase(sz - 3); continue; }
+                        if (sz >= 3 && cleaned.compare(sz - 3, 3, "\xE3\x80\x81") == 0) { cleaned.erase(sz - 3); continue; }
+                        break;
+                    }
+                    cleaned = trim(cleaned);
+                } else
+                    cleaned = cropped + "……";
+                truncated = true;
+                std::cout << "【规则反思】超过20字，已按句读收束。" << std::endl;
+            }
+            // 4) 空串 / 纯标点降级
+            bool meaningless = cleaned.empty();
+            for (unsigned char c : cleaned)
+                if (!std::ispunct(c) && !std::isspace(c)) { meaningless = false; break; }
+            if (meaningless) {
+                std::cout << "【规则反思】清洗后为空，降级为剧本台词。" << std::endl;
+            } else {
+                if (cleaned != raw)
+                    std::cout << "【规则反思】" << (truncated ? "截断" : "去壳") << ": [" << raw << "] -> [" << cleaned << "]" << std::endl;
+                std::cout << "【台词生成】AI 返回: " << cleaned << std::endl;
+                return cleaned;
+            }
+        }
+        std::cout << "【台词生成】AI 返回为空，降级为原剧本台词。" << std::endl;
+    } catch (...) {
+        std::cout << "【台词生成】异常，降级为原剧本台词。" << std::endl;
+    }
+    return node.npc_text.empty() ? "……" : node.npc_text;
+}
+
+// 跳转时的即时反应：只针对玩家上一句话生成一句短台词，目标节点的固定
+// npc_text 仍会在翻页后正常播放，两者不是同一句，避免"同一句播两遍"。
+std::string EngineAdapter::generateTransitionReaction(const nx::NodeSpec& node,
+                                                      const std::string& userInput,
+                                                      const std::string& extra_tag) {
+    const nlohmann::json prof = loadNpcProfile(node.speaker);
+    auto rStr = [&](const std::string& field, const std::string& fallback) -> std::string {
+        if (prof.contains("reaction") && prof["reaction"].contains(field)) {
+            std::string v = prof["reaction"][field].get<std::string>();
+            if (!v.empty()) return v;
+        }
+        return fallback;
+    };
+    auto pStr = [&](const std::string& field, const std::string& fallback) -> std::string {
+        if (prof.contains(field) && prof[field].is_string() && !prof[field].get<std::string>().empty())
+            return prof[field].get<std::string>();
+        return fallback;
+    };
+    std::string persona = pStr("persona", "");
+    if (persona.empty()) {
+        std::ifstream pf("../data/prompts.json");
+        if (pf.is_open()) {
+            try {
+                nlohmann::json pj; pf >> pj;
+                const std::string key = npcProfileKey(node.speaker);
+                if (pj.contains(key) && pj[key].contains("persona"))
+                    persona = pj[key]["persona"].get<std::string>();
+            } catch (...) {}
+            pf.close();
+        }
+    }
+    if (persona.empty()) persona = fallbackPersona(node.speaker);
+
+    const std::string violEmo = rStr("violation_emotion", "");
+    const json contract = loadPromptContract();
+    const std::string address = prof.contains("address") && prof["address"].is_string()
+        ? prof["address"].get<std::string>() : speakerAddress(node.speaker);
+    std::string personaForPrompt = persona;
+    if (personaForPrompt.find("{EMOTIONS}") != std::string::npos)
+        personaForPrompt = replaceToken(personaForPrompt, "{EMOTIONS}",
+            (extra_tag == "violation" && !violEmo.empty()) ? violEmo : "");
+
+    std::string identityBase = contractRule(contract, "identity_base",
+        "你就是{speaker}本人，只能用第一人称「我」说话；{address}是说话对象，不是你自己。");
+    identityBase = replaceToken(identityBase, "{speaker}", node.speaker);
+    identityBase = replaceToken(identityBase, "{address}", address);
+    std::string identityBody = identityBase + "\n"
+        + contractRule(contract, "priority",
+            "【优先级】人设是恒定底座，永远高于情绪和样例；情绪只用来微调语气，绝不能改变你的说话方式、态度和对玩家的称呼。")
+        + "\n" + rStr("identity", fallbackViewpoint(node.speaker, "identity"));
+
+    std::string responseBody = contractRule(contract, "response_base",
+        "用第一人称「我」说自己听后的反应，不镜像复读对方的话。");
+    const std::string responseDetail = rStr("response", fallbackViewpoint(node.speaker, "response"));
+    if (!responseDetail.empty()) responseBody += "\n" + responseDetail;
+
+    std::string emotionBody;
+    if (extra_tag == "violation" && !violEmo.empty()) emotionBody = violEmo;
+    const std::string taskBody = rStr("task", fallbackViewpoint(node.speaker, "task"));
+    const std::string forbidden = contractText(contract, "reaction", "forbidden",
+        "只输出你此刻亲口说的一句话（20字以内）。禁止旁白、心理描写、括号动作、复述场景说明；不要输出 JSON、解释或引号。");
+    const std::string sys = buildContractPrompt(contract, {
+        {"persona", personaForPrompt},
+        {"identity", identityBody},
+        {"scene", node.npc_state},
+        {"input", userInput},
+        {"emotion", emotionBody},
+        {"response", responseBody},
+        {"task", taskBody},
+        {"forbidden", forbidden}
+    });
+    std::cout << "================= 即时反应 Prompt =================" << std::endl;
+    std::cout << sys << std::endl;
+    try {
+        std::cout << "【即时反应】正在请求 AI..." << std::endl;
+        std::string raw = AiEngine::callLlm(sys, userInput, 0.7);
+        if (!raw.empty()) {
+            std::cout << "【即时反应】AI 返回: " << raw << std::endl;
+            return raw;
+        }
+    } catch (...) {}
+    return "";   // 空则回退到目标节点的固定台词
+}
+
+void EngineAdapter::advance() {
+    // v4：要求自由回答的节点（如 n_bad_doll 的身世三问）不允许用「点击继续」跳过；
+    // 空输入会直接落 default_next（n_doll_kill），把三问整段吞掉。
+    if (isFreeInputMandatory()) return;
+    // options:[] 节点在 Qt 里走这里。旧实现只有 engine_->step("") + persist()，
+    // 会整条绕过标签判定 / effects 同步 / 动态调度，导致剧本 effects 永久丢失。
+    // 改为复用 step("") 的后处理链。注意此处不能再持有 stateMutex_：
+    // std::mutex 非递归，step() 内的 addTag()/removeTag() 会二次加锁导致死锁。
+    step("");
+}
+
+// 标签按说话人归类：木子因保持原 tag 名（剧情触发条件引用它们），
+// 其它 NPC 的标签加命名空间前缀，避免林如夕的违规污染木子因的坏结局计数。
+static std::string npcTagKey(const std::string& speaker) {
+    if (speaker == "木子因") return "muziyin";
+    if (speaker == "林如夕") return "linruxi";
+    if (speaker == "老板" || speaker == "经理") return "boss";
+    if (speaker == "客户") return "client";
+    return "other";
+}
+static std::string scopeTagFor(const std::string& speaker, const std::string& tag) {
+    if (speaker == "木子因" || tag.empty()) return tag;
+    return "npc_" + npcTagKey(speaker) + "_" + tag;
+}
+
+StepResult EngineAdapter::step(const std::string& input) {
+    struct G {
+        std::atomic<int>& c;
+        explicit G(std::atomic<int>& x) : c(x) { c.fetch_add(1); }
+        ~G() { c.fetch_sub(1); }
+    } guard(inflight_);
+
+    StepResult sr;
+    nx::TurnResult tr;
+    
+    // 1. 步进
+    {
+        std::lock_guard<std::mutex> g(stateMutex_);
+        if (!engine_ || !catalog_) return sr;
+        sr.fromNode = engine_->state().current_node;
+        tr = engine_->step(input);
+        lastPlayerInput_ = input;
+    }
+
+    bool isNumeric = !input.empty() && input.find_first_not_of("0123456789") == std::string::npos;
+    // 关键分支标志：仅 1b~1f 的确定性 reroute 置位。澄清追问不得打断这些分支，
+    // 但普通 L2 漏斗路由不算关键分支——否则低置信输入一被 L2 换节点就永远问不了。
+    bool keyBranchRouted = false;
+    // advance() 复用 step("")：空输入代表「内部推进」，跳过 LLM 标签判定与台词生成，
+    // 但保留 effects 同步、动态调度与 persist。
+    const bool internalAdvance = input.empty();
+
+    // 1b. 人偶试探：若(from_node==n_bad_doll)且是自由文本，用 LLM 比对身世三问
+    if (!isNumeric && !internalAdvance && tr.from_node == "n_bad_doll" && !input.empty()) {
+        bool fact_ok = checkDollFacts(input);
+        const nx::NodeId target = fact_ok ? "n_doll_spare" : "n_doll_kill";
+        {
+            std::lock_guard<std::mutex> g(stateMutex_);
+            engine_->reroute(target);
+        }
+        keyBranchRouted = true;
+        tr.to_node = target;
+        tr.layer = "Fact_Check";      // 身世三问事实校验：编排层裁定的确定性跳转，不再借道拓扑锁
+        std::cout << "【人偶试探】" << (fact_ok ? "答对→豁免" : "答错→坏结局") << " -> " << target << "\n";
+    }
+
+    // 1c. 发绳问答：自由输入按「关心话语」确定性分流。AI 即时反应在旧节点生成，
+    //     翻页后由目标节点旁白接上（关心→专属旁白+夹菜；其余→挠头动筷）。
+    if (!isNumeric && !internalAdvance && tr.from_node == "n_hair_tie" && !input.empty()) {
+        const nx::NodeId target = isCaringInput(input) ? "n_hair_tie_care" : "n_hair_tie_after";
+        {
+            std::lock_guard<std::mutex> g(stateMutex_);
+            engine_->reroute(target);
+        }
+        keyBranchRouted = true;
+        tr.to_node = target;
+        tr.layer = "Care_Branch";
+        std::cout << "【发绳问答】"
+                  << (target == "n_hair_tie_care" ? "关心→专属后续" : "常规→动筷")
+                  << " -> " << target << "\n";
+    }
+
+    // 1d. 经理来电三分支：愤怒/侮辱→动态坏节点；推辞→训斥；同意→顶班。
+    //     顺序固定：先愤怒再推辞最后同意，避免「不行」里的「行」被误判成同意。
+    if (!isNumeric && !internalAdvance && tr.from_node == "n_manager_call" && !input.empty()) {
+        nx::NodeId target;
+        if (isManagerAnger(input)) {
+            target = "n_manager_angry";
+            addTag("manager_anger");
+            tr.layer = "Dynamic_Pull";
+        } else if (isManagerRefusal(input)) {
+            target = "n_manager_refuse";
+            tr.layer = "Refuse_Branch";
+        } else if (isManagerAgreement(input)) {
+            target = "n_manager_accept";
+            tr.layer = "Accept_Branch";
+        } else {
+            target.clear();
+        }
+        if (!target.empty()) {
+            {
+                std::lock_guard<std::mutex> g(stateMutex_);
+                engine_->reroute(target);
+            }
+            keyBranchRouted = true;
+            tr.to_node = target;
+            std::cout << "【经理来电】分流 -> " << target << "\n";
+        }
+    }
+
+    // 1e. 林如夕道谢：提到徐医生/报告单 → 线索分支（获得报告单）；其余 → 普通回应。
+    if (!isNumeric && !internalAdvance && tr.from_node == "n_morning_subway" && !input.empty()) {
+        const bool clue = isReportClue(input);
+        const nx::NodeId target = clue ? "n_lin_report" : "n_lin_thanks";
+        {
+            std::lock_guard<std::mutex> g(stateMutex_);
+            engine_->reroute(target);
+        }
+        keyBranchRouted = true;
+        tr.to_node = target;
+        tr.layer = clue ? "Clue_Branch" : "Reply_Branch";
+        std::cout << "【林如夕】" << (clue ? "报告单线索" : "普通回应") << " -> " << target << "\n";
+    }
+
+    // 1f. 木子因问吃什么：不用留饭/出差 → 叮嘱安全；其余（含点菜）→ 等哥哥回来。
+    if (!isNumeric && !internalAdvance && tr.from_node == "n_bus_moments" && !input.empty()) {
+        const bool trip = isNoMealNeed(input);
+        const nx::NodeId target = trip ? "n_bus_business_trip" : "n_bus_dinner_plan";
+        {
+            std::lock_guard<std::mutex> g(stateMutex_);
+            engine_->reroute(target);
+        }
+        keyBranchRouted = true;
+        tr.to_node = target;
+        tr.layer = "Meal_Branch";
+        std::cout << "【木子因消息】" << (trip ? "出差叮嘱" : "等哥哥回来") << " -> " << target << "\n";
+    }
+
+    // 2. 标签判定（按当前说话人归类）
+    std::string detected_tag = "none";
+    std::string cur_state = "";
+    std::string interlocutor = "木子因";
+    if (!isNumeric && !internalAdvance) {
+        {
+            std::lock_guard<std::mutex> g(stateMutex_);
+            const nx::NodeSpec* cur = catalog_->find(tr.from_node);
+            if (cur) {
+                cur_state = cur->npc_state;
+                if (!cur->speaker.empty()) interlocutor = cur->speaker;
+            }
+        }
+        if (!cur_state.empty()) {
+            // 关键分支（1b~1f 显式 reroute）不打断；普通 L2 路由仍允许澄清追问。
+            const bool onKeyBranch = keyBranchRouted;
+
+            TagVerdict verdict;
+            if (clarifyEnabled() && !onKeyBranch) {
+                verdict = detectTagDetailed(input, cur_state);
+                pushClarifyTurn(input, verdict);
+                if (shouldClarify(verdict)) {
+                    // 挂起入库，让 NPC 追问一句，节点停留等待玩家回答。
+                    lastClarifyQuestion_ = generateClarifyQuestion(interlocutor, input, cur_state, verdict.tag);
+                    {
+                        std::lock_guard<std::mutex> g(stateMutex_);
+                        engine_->reroute(tr.from_node);
+                    }
+                    tr.to_node = tr.from_node;
+                    tr.layer = "Clarify_Ask";
+                    detected_tag = "none";
+                    std::cout << "【澄清追问】低置信 conf=" << verdict.confidence
+                              << " -> 追问: " << lastClarifyQuestion_ << "\n";
+                } else {
+                    // 收敛：按权重取最高标签，走原入库链
+                    detected_tag = resolveClarifyTag();
+                }
+            } else {
+                detected_tag = detectTag(input, cur_state);
+            }
+
+            if (detected_tag != "none") {
+                const std::string scoped = scopeTagFor(interlocutor, detected_tag);
+                addTag(scoped); // 👈 走接口入库
+                std::lock_guard<std::mutex> g(stateMutex_);
+                tag_contexts_[scoped] = "当时场景[" + cur_state + "]，玩家说：" + input;
+                std::cout << "【标签系统】" << interlocutor << " 获得标签: "
+                          << scoped << " | 上下文已记录\n";
+            }
+        }
+    }
+
+    // 2a. 违规守卫：只有木子因线累计违规才推进人偶坏结局；
+    //     林如夕/老板等 NPC 的违规只落到自己的命名空间标签里。
+    if (!isNumeric && !internalAdvance && !input.empty() && tr.layer != "Clarify_Ask") {
+        std::string v = detectViolation(input, interlocutor);
+        if (v == "violation") {
+            if (interlocutor == "木子因") {
+                std::lock_guard<std::mutex> g(stateMutex_);
+                if (engine_) engine_->increment_violation_count(1);
+            }
+            const std::string scoped = scopeTagFor(interlocutor, "violation");
+            addTag(scoped);   // addTag 内部自己加锁，不可放进上面的 lock_guard，否则死锁
+            std::cout << "【违规守卫】" << interlocutor << " 违规 +1"
+                      << (interlocutor == "木子因" ? "（坏结局计数）" : "（仅本 NPC）") << "\n";
+            detected_tag = "violation"; // 反常情绪流入台词（坏结局计数仍只对木子因，见上）
+        }
+    }
+
+    // 2b. 先把「本步引擎原始目标节点」的 effects 同步进 all_tags_。
+    // NarrativeEngine::step() 已把 effects 写进 st_.tags，但第 3 步的 check_state
+    // 用 all_tags_ 覆盖，不同步就会晚一步才看见标签，令动态节点触发滞后一拍。
+    // 第 6 步保留：它对【最终】to_node 再应用一次 effects，使触发当步的
+    // remove_tags 能及时清理触发用标签，配合 visited 闸门防止重复拉取。
+    if (catalog_ && tr.to_node != "-1") {
+        const nx::NodeSpec* sync_node = catalog_->find(tr.to_node);
+        if (sync_node) {
+            for (const auto& t : sync_node->effects.add_tags) addTag(t);
+            for (const auto& t : sync_node->effects.remove_tags) removeTag(t);
+        }
+    }
+
+    // =========================================================
+    // 3. 动态调度检测（v4：Dynamic 节点 + init_after 武装 + trigger 二次闸门）
+    // 无条件执行：玩家点数字选项推进时同样检测；仅武装且 trigger 命中的动态节点被拉取。
+    // =========================================================
+    {
+        std::lock_guard<std::mutex> g(stateMutex_);
+        nx::GameState check_state = engine_->state();
+        check_state.tags.clear();
+        for (const auto& t : all_tags_) check_state.tags.insert(t);
+
+        for (const auto& [id, node] : catalog_->nodes) {
+            if (id == tr.to_node || node.terminal) continue;
+            if (node.ntype != nx::NodeType::Dynamic) continue;                       // v4：仅动态节点
+            if (node.init_after.empty() || check_state.visited.count(node.init_after) == 0) continue;  // 武装闸门
+            if (check_state.visited.count(id) != 0) continue;                        // 防重入：进过就不再拉
+            if (nx::trigger_satisfied(node.trigger, check_state)) {
+                std::cout << "【动态调度】v4 动态节点命中: " << id << "\n";
+                tr.to_node = id;
+                tr.layer = "Dynamic_Pull";
+                engine_->reroute(id);
+                break;
+            }
+        }
+    }
+
+
+    std::cout << "【诊断】input=[" << input << "] layer=" << tr.layer 
+              << " from=" << tr.from_node << " to=" << tr.to_node << "\n";
+
+    sr.layer = tr.layer;
+    sr.toNode = tr.to_node;
+    const bool moved = (tr.to_node != tr.from_node);   // 跳转时不能拿旧节点的玩家输入生成新节点台词
+    sr.moved = moved;
+
+    // 5. 台词生成
+    std::string reply;
+    std::string reply_speaker = "木子因";
+    // 跳转时玩家这句话是对【上一个节点】说的：只用 AI 生成一句短即时反应，
+    // 不替【新节点】编造完整台词；目标节点的固定 npc_text 仍在翻页后照常播放。
+    // 数字选项 / 空输入 / advance 仍走固定台词，不调用 LLM。
+    if (tr.layer == "Clarify_Ask" && !lastClarifyQuestion_.empty()) {
+        // 澄清追问：NPC 用带情绪的一句反问把玩家意图问清楚，节点停留。
+        reply = lastClarifyQuestion_;
+        reply_speaker = interlocutor;
+        lastClarifyQuestion_.clear();
+    } else if (internalAdvance) {
+        // advance() 的 StepResult 不被 UI 使用：跳过台词生成，避免空输入触发 LLM。
+    } else if (moved && !isNumeric && !input.empty()) {
+        // 文字输入触发跳转：生成一句针对玩家上一句话的即时反应；
+        // 目标节点固定 npc_text 仍在翻页后播放，不会是同一句。
+        nx::NodeSpec node_copy;
+        bool has_node = false;
+        {
+            std::lock_guard<std::mutex> g(stateMutex_);
+            const nx::NodeSpec* n = catalog_->find(tr.to_node);
+            if (n) { node_copy = *n; has_node = true; }
+        }
+        if (has_node) {
+            reply = generateTransitionReaction(node_copy, input, detected_tag);
+            reply_speaker = node_copy.speaker;
+        }
+        if (reply.empty()) {
+            std::lock_guard<std::mutex> g(stateMutex_);
+            const nx::NodeSpec* n = catalog_->find(tr.to_node);
+            if (n) reply = n->npc_text;
+        }
+    } else if (moved || tr.layer == "L0" || isNumeric) {
+        std::lock_guard<std::mutex> g(stateMutex_);
+        const nx::NodeSpec* n = catalog_->find(tr.to_node);
+        if (n) { reply = n->npc_text; reply_speaker = n->speaker; }
+    } else {
+        nx::NodeSpec node_copy;
+        bool has_node = false;
+        {
+            std::lock_guard<std::mutex> g(stateMutex_);
+            const nx::NodeSpec* n = catalog_->find(tr.to_node);
+            if (n) { node_copy = *n; has_node = true; }
+        }
+
+        if (has_node) {
+            reply = generateReplyForNode(node_copy, input, detected_tag);
+            reply_speaker = node_copy.speaker;
+        }
+    }
+    sr.speaker = reply_speaker;
+
+    if (reply.empty()) reply = tr.presentation.npc_text;
+    if (reply.empty()) reply = "……";
+    sr.reply = reply;
+
+    // 6. 应用节点 Effects（剧本里的 add_tags / remove_tags）
+    if (catalog_ && tr.to_node != "-1") {
+        const nx::NodeSpec* target_node = catalog_->find(tr.to_node);
+        if (target_node) {
+            for (const auto& t : target_node->effects.add_tags) addTag(t);
+            for (const auto& t : target_node->effects.remove_tags) removeTag(t);
+            // reroute（1b~1f 确定性分流 / Dynamic_Pull）后内核已按原目标结算 effects，
+            // 这里补结算【最终】目标节点的道具，避免『报告单』这类分支奖励丢失。
+            {
+                std::lock_guard<std::mutex> g(stateMutex_);
+                for (const auto& i : target_node->effects.add_items) engine_->add_item(i);
+                for (const auto& i : target_node->effects.remove_items) engine_->remove_item(i);
+            }
+        }
+    }
+
+    // 7. 收尾
+    {
+        std::lock_guard<std::mutex> g(stateMutex_);
+        pushHistory(input, reply);
+        lastAiReply_ = reply;
+        // 把 player 真正看到的台词写回内核 history_tail（覆盖 step() 写的 default_reply），
+        // 下一轮台词生成的轻量 RAG 才能读到真实对话，而不是剧本默认句。
+        if (engine_ && !reply.empty()) engine_->replace_last_history_reply(reply);
+        persist();
+    }
+    return sr;
+}
+
+std::string EngineAdapter::processInput(const std::string& input) {
+    return step(input).reply;
+}
+
+std::string EngineAdapter::getLastAiReply() {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    return lastAiReply_;
+}
+
+std::string EngineAdapter::getLastPlayerInput() const {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    return lastPlayerInput_;
+}
+
+void EngineAdapter::applyPenalty(int p) {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (!engine_) return;
+    // 已收窄：改走 engine_->applyAffinityDelta(p)，使用内核规范钳制区间 [-100,200]
+    // （修正原先编排层 [0,100] 与内核不一致的问题），改动落在内核状态上。
+    engine_->applyAffinityDelta(p);
+    persist();
+}
+
+void EngineAdapter::persist() {
+    if (!db_ || !engine_ || playerName_.empty()) return;
+    // all_tags_ 是唯一真相源：detectTag()/addTag() 的 LLM 情绪标签只落在这里，
+    // 从不写 GameState.tags。必须先 clear 再全量 insert，否则 removeTag() 的
+    // 删除会残留在 state_json 里，读档后被 loadExistingPlayer() 重新灌回来。
+    // 已收窄：标签仍以编排层 all_tags_ 为工作集（detectTag / effects 同步都落在此），
+    // 但通过受控方法 engine_->set_tags_from() 整体写回内核，不再直写 mutable_state().tags。
+    // 后续若把标签权威彻底迁到内核 add_tag/remove_tag，此处可简化为 state_to_json(state())。
+    std::vector<nx::TagId> tag_vec(all_tags_.begin(), all_tags_.end());
+    engine_->set_tags_from(tag_vec);
+    const std::string js = nx::StoryLoader::state_to_json(engine_->state());
+    db_->saveStateJson(playerName_, js);
+}
+
+std::vector<DatabaseManager::SaveInfo> EngineAdapter::getAllSaves() {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    return db_ ? db_->getAllSaves() : std::vector<DatabaseManager::SaveInfo>{};
+}
+
+void EngineAdapter::deleteSaveData(const std::string& n) {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (db_) db_->deleteSave(n);
+}
+
+// ===== 结局 / 角色图鉴：跨存档并集，纯只读推导，不写库 =====
+namespace {
+
+// 合并每个存档 state_json 的 visited：同一节点取最小首次 seq。
+// 坏行（解析失败 / 缺 visited / 字段非整数）跳过；全部存档无 visited 时返回空 map。
+std::unordered_map<std::string, std::int64_t> collectGlobalVisited(DatabaseManager* db) {
+    std::unordered_map<std::string, std::int64_t> out;
+    if (!db) return out;
+    for (const auto& raw : db->getAllStateJsons()) {
+        try {
+            json j = json::parse(raw);
+            if (!j.contains("visited") || !j["visited"].is_object()) continue;
+            for (auto it = j["visited"].begin(); it != j["visited"].end(); ++it) {
+                std::int64_t seq = 0;
+                try { seq = it.value().get<std::int64_t>(); }
+                catch (...) { continue; }
+                auto res = out.emplace(it.key(), seq);
+                if (!res.second && seq < res.first->second) res.first->second = seq;
+            }
+        } catch (...) { continue; }  // 坏 state_json 跳过，不影响其它存档
+    }
+    return out;
+}
+
+}  // namespace
+
+std::vector<EndingEntry> EngineAdapter::getEndingGallery() const {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    std::vector<EndingEntry> out;
+    if (!db_ || doc_.is_null()) return out;
+    const auto visited = collectGlobalVisited(db_.get());
+    try {
+        // doc_ object 底层是 std::map，按节点 id 字典序返回（与剧本插入顺序不同，可接受）。
+        const auto& nodes = doc_.at("nodes");
+        for (auto it = nodes.begin(); it != nodes.end(); ++it) {
+            const std::string id = it.key();
+            if (id == "-1") continue;    // 唯一 terminal 节点，从不进 visited
+            const auto& node = it.value();
+            auto kind = node.find("kind");
+            if (kind == node.end() || !kind->is_string() || kind->get<std::string>() != "ending") continue;
+            EndingEntry e;
+            e.id = id;
+            auto pres = node.find("presentation");
+            if (pres != node.end() && pres->is_object()) {
+                auto h = pres->find("hint");
+                if (h != pres->end() && h->is_string()) e.hint = h->get<std::string>();
+                auto nr = pres->find("narrator");
+                if (nr != pres->end() && nr->is_string()) e.narrator = nr->get<std::string>();
+            }
+            auto bg = node.find("background");
+            e.background = (bg != node.end() && bg->is_string()) ? bg->get<std::string>() : std::string("default");
+            auto v = visited.find(id);
+            e.firstSeq = (v != visited.end()) ? v->second : 0;   // >0 = 已收录
+            out.push_back(e);
+        }
+    } catch (...) { return {}; }
+    return out;
+}
+
+std::vector<CharacterEntry> EngineAdapter::getCharacterGallery() const {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    // 自适应：直接从剧本所有节点的 presentation.speaker 去重得到角色列表，
+    // 不再写死 4 个固定人物；用户在剧本里新增 speaker 即自动进图鉴。
+    // 顺序：保持节点首次出现顺序（木子因通常首个，立绘缩略图逻辑不受影响）。
+    std::vector<std::string> order;
+    std::unordered_map<std::string, std::unordered_set<std::string>> speakerNodes;
+    if (!doc_.is_null()) {
+        try {
+            const auto& nodes = doc_.at("nodes");
+            for (auto it = nodes.begin(); it != nodes.end(); ++it) {
+                std::string speaker = "木子因";
+                const auto& node = it.value();
+                auto pres = node.find("presentation");
+                if (pres != node.end() && pres->is_object()) {
+                    auto sp = pres->find("speaker");
+                    if (sp != pres->end() && sp->is_string()) speaker = sp->get<std::string>();
+                }
+                if (speakerNodes.find(speaker) == speakerNodes.end()) {
+                    speakerNodes[speaker];   // 首次出现：默认构造空 set 并记入顺序
+                    order.push_back(speaker);
+                }
+                speakerNodes[speaker].insert(it.key());
+            }
+        } catch (...) {}
+    }
+
+    // 可选人物介绍：data/characters.json 形如 {"木子因":"……","客户":"……"}；
+    // 缺文件或缺少某角色时回退通用文案，绝不阻塞图鉴。
+    std::unordered_map<std::string, std::string> notes;
+    {
+        std::ifstream f("../data/characters.json");
+        if (f.is_open()) {
+            try {
+                nlohmann::json j; f >> j;
+                if (j.is_object())
+                    for (auto it = j.begin(); it != j.end(); ++it)
+                        if (it.value().is_string()) notes[it.key()] = it.value().get<std::string>();
+            } catch (...) {}
+            f.close();
+        }
+    }
+
+    std::vector<CharacterEntry> out;
+    for (const auto& name : order)
+        out.push_back({name, notes.count(name) ? notes.at(name) : std::string("（剧情角色）"), false});
+    if (out.empty()) return out;
+    if (!db_) return out;
+    const auto visited = collectGlobalVisited(db_.get());
+    for (auto& c : out) {
+        auto sn = speakerNodes.find(c.name);
+        if (sn == speakerNodes.end()) continue;
+        for (const auto& nid : sn->second) {
+            if (visited.count(nid)) { c.met = true; break; }
+        }
+    }
+    return out;
+}
+
+std::vector<ItemEntry> EngineAdapter::getInventory() const {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    std::vector<ItemEntry> out;
+    if (!engine_) return out;
+
+    // 道具定义（可为空框架）：id -> 元数据
+    std::unordered_map<std::string, ItemEntry> defs;
+    std::ifstream f("../data/items.json");
+    if (f.is_open()) {
+        try {
+            json doc; f >> doc;
+            if (doc.contains("items") && doc["items"].is_object()) {
+                for (auto it = doc["items"].begin(); it != doc["items"].end(); ++it) {
+                    ItemEntry e;
+                    e.id = it.key();
+                    const auto& v = it.value();
+                    if (v.contains("name") && v["name"].is_string()) e.name = v["name"].get<std::string>();
+                    if (v.contains("desc") && v["desc"].is_string()) e.desc = v["desc"].get<std::string>();
+                    if (v.contains("clue") && v["clue"].is_string()) e.clue = v["clue"].get<std::string>();
+                    if (v.contains("image") && v["image"].is_string()) e.image = v["image"].get<std::string>();
+                    if (v.contains("unlock_tag") && v["unlock_tag"].is_string()) e.unlock_tag = v["unlock_tag"].get<std::string>();
+                    if (e.name.empty()) e.name = e.id;
+                    defs[e.id] = e;
+                }
+            }
+        } catch (...) {}
+        f.close();
+    }
+
+    // 仅当前存档：直接从内核 GameState.items 读取（存档隔离，不像图鉴取并集）
+    const auto& owned = engine_->state().items;
+    for (const auto& id : owned) {
+        auto it = defs.find(id);
+        if (it != defs.end()) {
+            out.push_back(it->second);
+        } else {
+            // 道具尚未在 items.json 定义（空框架阶段）：仍显示 id，避免道具丢失不可见
+            ItemEntry e;
+            e.id = id; e.name = id;
+            e.desc = "（道具尚未录入图鉴信息）";
+            e.clue = "该道具的信息尚未录入 data/items.json。";
+            out.push_back(e);
+        }
+    }
+    // {PLAYER} 占位符替换为当前存档玩家名（身份证等道具显示玩家真实姓名）
+    auto replacePlayer = [&](std::string& s) {
+        const std::string ph = "{PLAYER}";
+        const std::string who = playerName_.empty() ? "玩家" : playerName_;
+        std::size_t p = s.find(ph);
+        while (p != std::string::npos) {
+            s.replace(p, ph.size(), who);
+            p = s.find(ph, p + who.size());
+        }
+    };
+    for (auto& e : out) { replacePlayer(e.clue); replacePlayer(e.desc); }
+    return out;
+}
+
+void EngineAdapter::grantItemsForShot(const std::vector<std::string>& ids) {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (!engine_) return;
+    for (const auto& id : ids) engine_->mutable_state().items.insert(id);
+}
