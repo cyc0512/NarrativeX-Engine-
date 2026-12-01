@@ -37,11 +37,11 @@
 
 ```json
 "n_school_faint_msg": {
-  "type": "dynamic",
+  "type": "fixed",
   "chain_id": "seg_school_faint",
   "chain_role": "entry",
-  "t0": 1200,
-  "trigger": { "min_world_minutes": 1200 },
+  "t0": 1320,
+  "trigger": { "min_world_minutes": 1320 },
   "options": [{ "text": "（赶往学校）", "next": "n_school_arrive", "advance_minutes": 30 }]
 }
 ```
@@ -102,19 +102,21 @@
 链入口有两种触发来源，必须区分，否则会互相抢触发：
 
 - **时间主动链**（`time_triggered: true`）：由 `checkTimeTriggers()` 按世界时钟到点主动弹入。
-  目前只有 `seg_school_faint`（T0=1200）。
+  目前只有 `seg_school_faint`（T0=1320，即 10/27 12:00；世界时钟起点为 10/26 18:00）。
 - **受控链**（`time_triggered` 缺省 false）：由 C++ 硬编码（旷工/失业链 `checkAbsenceWarnings()`）
   或剧情选项（夜晚链由 `n_manager_msg` 的选项进入）驱动。它们可以带 t0 / trigger 作声明，
   但**不进时间扫描**，避免被提前抢先触发。
 
-## 8. 全链清单（2026-12-01 迁移完成）
+## 8. 全链清单（2026-12-02 迁移完成）
+
+世界时钟起点：`2026-10-26 18:00`（epoch minute = 1080）。所有绝对阈值按此重算。
 
 | 链 id | 结构 | 入口 | 触发方式 | 尾端标记 |
 |---|---|---|---|---|
-| `seg_school_faint` | 链 | n_school_faint_msg | 时间主动 t0=1200 | `seg_school_faint.done` |
-| `seg_night` | 链 | n_night_room | 选项（经理消息后, +320min） | `seg_night.done` |
-| `seg_absence_warn1` | 树 | n_mgr_absence_warn1 | C++ 旷工 wm=1080 | `.return` / `.continue` |
-| `seg_absence_warn2` | 树 | n_mgr_absence_warn2 | C++ 旷工 wm=2520 | `.return` / `.continue` |
+| `seg_prologue` | 链 | n1_entry | 固定链 t0=0（开场→经理消息→夜晚→次日醒来） | `seg_prologue.done` |
+| `seg_school_faint` | 链 | n_school_faint_msg | 时间主动 fixed t0=1320（10/27 12:00） | `seg_school_faint.done` |
+| `seg_absence_warn1` | 树 | n_mgr_absence_warn1 | C++ 旷工 wm=1200 | `.return` / `.continue` |
+| `seg_absence_warn2` | 树 | n_mgr_absence_warn2 | C++ 旷工 wm=2640 | `.return` / `.continue` |
 | `seg_fired` | 链 | n_fired_notice | C++ 离职, 依赖 warn2 完成 | `seg_fired.done` |
 | `seg_home_reunion` | 链 | n_home_after_fired | C++ 回家时段, 依赖 fired 完成 | `seg_home_reunion.done` |
 | `seg_company_resume` | 单节点链(single) | n_company_resume | 地点 company + require_node | `seg_company_resume.done` |
@@ -124,3 +126,17 @@
 各自作为对应预警树的尾端。
 
 **单节点链**：`chain_role:"single"` 表示入口即尾端（如公司入口），自身写尾端标记。
+
+
+## 9. 开场链与世界 NPC 问候语（2026-12-02）
+
+- **开场固定链 `seg_prologue`**：`n1_entry → n2_rain → n3_origin → n_home_arrival →
+  n_housework_memory → n_hair_tie → n_hair_tie_after → n_meal_praise → n_manager_msg →
+  n_night_room → n_morning_room → n_open_map`，入口 `t0=0`，尾端 `seg_prologue.done`。
+  原先独立的 `seg_night` 已并入该链，不再单独存在。
+- **时间起点改为 18:00**：`data/world_clock.json` epoch=2026-10-26 18:00，
+  `EngineAdapter.h epochMinute_=1080`；旷工阈值 1200/2640，学校链 T0=1320。
+- **世界 NPC 问候语随机化**：`data/world_npcs.json` 新增 `greetings.categories`
+  （问路 / 叫卖 / 搭讪 / 推搡 / 求助 / 打招呼）。`sampleWorldNpcs()` 按 NPC `role`
+  关键词匹配类别并随机选模板生成 `openingLine`；抵达页选项文字优先显示 `openingLine`，
+  不再写「你与 X 搭上话」。合成 chat 节点的 `presentation.narrator` 置空。

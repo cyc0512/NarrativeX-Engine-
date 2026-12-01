@@ -27,7 +27,11 @@
           "text": "（看着她）",
           "next": "n2_rain"
         }
-      ]
+      ],
+      "chain_id": "seg_prologue",
+      "chain_role": "entry",
+      "t0": 0,
+      "_comment_prologue": "固定链入口：开局当刻（t0=0），整段锁玩家直到 n_open_map 开地图"
     },
     "n2_rain": {
       "type": "fixed",
@@ -48,7 +52,9 @@
           "text": "（拉起她）",
           "next": "n3_origin"
         }
-      ]
+      ],
+      "chain_id": "seg_prologue",
+      "chain_role": "step"
     },
     "n3_origin": {
       "type": "fixed",
@@ -69,7 +75,9 @@
           "text": "（回过神来）",
           "next": "n_home_arrival"
         }
-      ]
+      ],
+      "chain_id": "seg_prologue",
+      "chain_role": "step"
     },
     "n_home_arrival": {
       "type": "fixed",
@@ -90,7 +98,9 @@
           "text": "（坐下）",
           "next": "n_housework_memory"
         }
-      ]
+      ],
+      "chain_id": "seg_prologue",
+      "chain_role": "step"
     },
     "n_housework_memory": {
       "type": "fixed",
@@ -111,7 +121,9 @@
           "text": "（抬头看她）",
           "next": "n_hair_tie"
         }
-      ]
+      ],
+      "chain_id": "seg_prologue",
+      "chain_role": "step"
     },
     "n_hair_tie": {
       "type": "fixed",
@@ -139,7 +151,9 @@
           "text": "刚刚在想事情",
           "next": "n_hair_tie_after"
         }
-      ]
+      ],
+      "chain_id": "seg_prologue",
+      "chain_role": "step"
     },
     "n_hair_tie_after": {
       "type": "fixed",
@@ -161,7 +175,9 @@
           "text": "（动筷）",
           "next": "n_meal_praise"
         }
-      ]
+      ],
+      "chain_id": "seg_prologue",
+      "chain_role": "step"
     },
     "n_hair_tie_care": {
       "type": "fixed",
@@ -212,7 +228,9 @@
           "next": "n_manager_msg",
           "advance_minutes": 5
         }
-      ]
+      ],
+      "chain_id": "seg_prologue",
+      "chain_role": "step"
     },
     "n_manager_msg": {
       "type": "fixed",
@@ -237,7 +255,9 @@
           "next": "n_night_room",
           "advance_minutes": 320
         }
-      ]
+      ],
+      "chain_id": "seg_prologue",
+      "chain_role": "step"
     },
     "n_meal_lost_appetite": {
       "type": "fixed",
@@ -600,7 +620,7 @@
       "default_next": "-1"
     },
     "n_school_faint_msg": {
-      "type": "dynamic",
+      "type": "fixed",
       "kind": "scene",
       "timeline": 0,
       "segment": "seg_school_faint",
@@ -609,7 +629,7 @@
       "auto": false,
       "once": true,
       "trigger": {
-        "min_world_minutes": 1200
+        "min_world_minutes": 1320
       },
       "speaker": "徐老师",
       "background": "school_corridor",
@@ -633,9 +653,10 @@
       ],
       "chain_id": "seg_school_faint",
       "chain_role": "entry",
-      "t0": 1200,
+      "t0": 1320,
       "_comment_1201": "动态链入口：T0=1200（10/27 12:00），到点未触发则进库待命",
-      "time_triggered": true
+      "time_triggered": true,
+      "_comment_1202": "固定节点链入口：T0=1320（10/27 12:00），time_triggered 到点触发"
     },
     "n_school_arrive": {
       "type": "fixed",
@@ -960,7 +981,7 @@
       "init_after": "n_manager_msg",
       "trigger": {
         "require_node": "n_manager_msg",
-        "min_world_minutes": 1080
+        "min_world_minutes": 1200
       },
       "speaker": "",
       "background": "office",
@@ -989,7 +1010,7 @@
       ],
       "chain_id": "seg_absence_warn1",
       "chain_role": "entry",
-      "t0": 1080
+      "t0": 1200
     },
     "n_absence_return_company": {
       "type": "dynamic",
@@ -1056,7 +1077,7 @@
       "init_after": "n_manager_msg",
       "trigger": {
         "require_node": "n_manager_msg",
-        "min_world_minutes": 2520,
+        "min_world_minutes": 2640,
         "require_chains_any": [
           "seg_absence_warn1.return",
           "seg_absence_warn1.continue"
@@ -1089,7 +1110,7 @@
       ],
       "chain_id": "seg_absence_warn2",
       "chain_role": "entry",
-      "t0": 2520
+      "t0": 2640
     },
     "n_fired_notice": {
       "type": "dynamic",
@@ -1102,7 +1123,7 @@
       "init_after": "n_mgr_absence_warn2",
       "trigger": {
         "require_node": "n_mgr_absence_warn2",
-        "min_world_minutes": 2520,
+        "min_world_minutes": 2640,
         "require_chains_any": [
           "seg_absence_warn2.return",
           "seg_absence_warn2.continue"
@@ -1126,7 +1147,7 @@
       "default_next": "n_lin_fired_msg",
       "chain_id": "seg_fired",
       "chain_role": "entry",
-      "t0": 2520
+      "t0": 2640
     },
     "n_lin_fired_msg": {
       "type": "fixed",
@@ -1230,9 +1251,9 @@
           "next": "n_morning_room"
         }
       ],
-      "chain_id": "seg_night",
-      "chain_role": "entry",
-      "t0": 1200
+      "t0": 1200,
+      "chain_id": "seg_prologue",
+      "chain_role": "step"
     },
     "n_morning_room": {
       "type": "fixed",
@@ -1255,7 +1276,7 @@
           "next": "n_open_map"
         }
       ],
-      "chain_id": "seg_night",
+      "chain_id": "seg_prologue",
       "chain_role": "step"
     },
     "n_open_map": {
@@ -1273,9 +1294,10 @@
       "intent": {
         "description": "打开地图，进入自由探索。"
       },
-      "chain_id": "seg_night",
+      "chain_id": "seg_prologue",
       "chain_role": "tail",
-      "tail_mark": "seg_night.done"
+      "tail_mark": "seg_prologue.done",
+      "_comment_prologue": "链尾：开地图，写 seg_prologue.done"
     },
     "n_absence_return_company_w1": {
       "type": "dynamic",
@@ -1385,5 +1407,6 @@
     }
   },
   "_comment_1201": "1201 架构重订：三类节点以世界时钟 T0 划分（fixed=当刻/过期作废, dynamic=T0及之后/进库待命, preposable=T0之前）；链/树以 chain_id 标注，入口 chain_role=entry、链内 step、尾端 tail+tail_mark；关联链用 trigger.require_chains 声明依赖。init_after/insert_at 已废弃。",
-  "_comment_chains_v5": "1201 链/树清单：seg_school_faint(时间链), seg_night(夜晚链), seg_absence_warn1/warn2(旷工预警树), seg_fired(离职公告链), seg_home_reunion(失业结局链), seg_company_resume(公司单节点入口)。C++ checkAbsenceWarnings 硬编码触发点保留，trigger 为 v5 可读取证声明。"
+  "_comment_chains_v5": "1201 链/树清单：seg_school_faint(时间链), seg_night(夜晚链), seg_absence_warn1/warn2(旷工预警树), seg_fired(离职公告链), seg_home_reunion(失业结局链), seg_company_resume(公司单节点入口)。C++ checkAbsenceWarnings 硬编码触发点保留，trigger 为 v5 可读取证声明。",
+  "_comment_prologue_v5": "1202：开场到第二天醒来归入固定链 seg_prologue（n1_entry→n_open_map，12 节点）；seg_night 并入其中。seg_school_faint 改为固定节点链。"
 }

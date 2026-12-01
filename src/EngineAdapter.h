@@ -294,7 +294,7 @@ private:
     std::string loadError_;
 
     // ---- 世界时钟（2026-11-27，data/world_clock.json）----
-    int    epochMinute_ = 390;        // 起点时刻（06:30 = 390）
+    int    epochMinute_ = 1080;       // 起点时刻（18:00 = 1080；由 world_clock.json 覆盖）
     int    epochMonth_  = 10;
     int    epochDay_    = 26;
     int    minutesPerKm_ = 10;

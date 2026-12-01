@@ -532,3 +532,13 @@ v1.2 起以本文件为现行规范入口（README 文档入口表已切换）�
 - `make fs fs_terminal -j2` 零警告；verify_all 11/11；FS_TIME_PROBE 时间链 7 节点完整、校服立绘正确、
   链尾标记 `chain_done:seg_school_faint.done` 写入存档 state_json.tags。
 - 规范见 `docs/STORY_SCHEMA_v5_CHAIN.md`。
+
+
+### 8.4 2026-12-02 追加：开场链、18:00 起点、问候语 UI
+- 散装主线节点装成固定链 `seg_prologue`（开场→次日醒来），`seg_night` 并入其中；
+  木子因晕倒链 `seg_school_faint` 改为 `fixed`，T0 由 1200 改为 1320。
+- 世界时钟起点 16:00 → 18:00（epoch minute 1080），所有绝对阈值同步 +120。
+- 世界 NPC 抵达页选项改为按角色分类随机显示问候语（问路/叫卖/搭讪/推搡/求助/打招呼），
+  不再显示「你与……搭上话」；`greetings` 词库在 `data/world_npcs.json`。
+- 验证：`make fs fs_terminal -j2` 零警告；verify_all 11/11；
+  FS_TIME_PROBE 在新起点下学校链 7 节点完整、校服立绘正确；真实存档 md5 前后一致。

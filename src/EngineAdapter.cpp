@@ -185,7 +185,7 @@ std::string EngineAdapter::mergeWorldNpcStories(const std::string& storyText) {
                 chat["kind"] = "scene";
                 chat["presentation"] = json::object();
                 chat["presentation"]["speaker"] = gName;
-                chat["presentation"]["narrator"] = "你与" + gName + "搭上话。";
+                chat["presentation"]["narrator"] = "";   // 1202：问候语即开场，不再写「你与X搭上话。」
                 chat["presentation"]["npc_text"] = opening;
                 chat["intent"] = json::object();
                 chat["intent"]["description"] = "与" + gName + "闲聊；" + gName + "是一位路人";
@@ -717,16 +717,16 @@ bool EngineAdapter::checkAbsenceWarnings() {
     if (st.visited.count("n_manager_msg") == 0) return false;
     if (all_tags_.count("company_visited_after_msg")) return false;
 
-    // 起点 2026-10-26 16:00。次日 10:00 = 1080 分钟；第三日 10:00 = 2520 分钟。
+    // 起点 2026-10-26 18:00。次日 10:00 = 1200 分钟；第三日 10:00 = 2640 分钟。
     // 时间只在玩家动作后流动，因此「第一次越过闸门」就是玩家看到短信的时机。
     const int wm = st.world_minutes;
     std::string target, mark;
-    if (wm >= 1080 && !all_tags_.count("mgr_warn1_sent")) {
+    if (wm >= 1200 && !all_tags_.count("mgr_warn1_sent")) {
         target = "n_mgr_absence_warn1"; mark = "mgr_warn1_sent";
-    } else if (wm >= 2520 && all_tags_.count("mgr_warn1_sent")
+    } else if (wm >= 2640 && all_tags_.count("mgr_warn1_sent")
                && !all_tags_.count("mgr_warn2_sent")) {
         target = "n_mgr_absence_warn2"; mark = "mgr_warn2_sent";
-    } else if (wm >= 2520 && all_tags_.count("mgr_warn2_sent")
+    } else if (wm >= 2640 && all_tags_.count("mgr_warn2_sent")
                && !all_tags_.count("fired")) {
         // 两次预警都发过、仍没去公司 → 离职公告（第三次日 10:00 之后）
         target = "n_fired_notice"; mark = "fired";
@@ -2147,11 +2147,56 @@ std::vector<WorldNpcSpawn> EngineAdapter::sampleWorldNpcs(
         spawn.id = chosen.value("id", "");
         spawn.name = chosen.value("name", "");
         spawn.role = chosen.value("role", "");
-        if (chosen.contains("lines") && chosen["lines"].is_array()
-            && !chosen["lines"].empty()) {
-            std::uniform_int_distribution<std::size_t> ld(0, chosen["lines"].size() - 1);
-            const auto& line = chosen["lines"][ld(rng)];
-            if (line.is_string()) spawn.openingLine = line.get<std::string>();
+        // 1202：问候语从 greetings 词库按 role 匹配类别后随机抽取，
+        // 不再千篇一律「你与X搭上话」。抽不到匹配类别时回落到原 lines[0]。
+        {
+            bool gotGreeting = false;
+            const std::string role = spawn.role;
+            if (doc.contains("greetings") && doc["greetings"].is_object()) {
+                const json& g = doc["greetings"];
+                const std::string fallbackId = g.value("fallback_category", "greet");
+                if (g.contains("categories") && g["categories"].is_array()) {
+                    // 先收集匹配 role 的类别；无匹配则收集 fallback 类别
+                    std::vector<const json*> matched;
+                    std::vector<const json*> fallbacks;
+                    for (const auto& c : g["categories"]) {
+                        if (!c.is_object()) continue;
+                        const std::string cid = c.value("id", "");
+                        if (cid == fallbackId) fallbacks.push_back(&c);
+                        if (!c.contains("keys") || !c["keys"].is_array()) continue;
+                        for (const auto& k : c["keys"]) {
+                            if (k.is_string() && role.find(k.get<std::string>()) != std::string::npos) {
+                                matched.push_back(&c); break;
+                            }
+                        }
+                    }
+                    const std::vector<const json*>& poolG = matched.empty() ? fallbacks : matched;
+                    if (!poolG.empty()) {
+                        std::uniform_int_distribution<std::size_t> cd(0, poolG.size() - 1);
+                        const json* cat = poolG[cd(rng)];
+                        if (cat->contains("lines") && (*cat)["lines"].is_array() && !(*cat)["lines"].empty()) {
+                            std::uniform_int_distribution<std::size_t> ld(0, (*cat)["lines"].size() - 1);
+                            const auto& raw = (*cat)["lines"][ld(rng)];
+                            if (raw.is_string()) {
+                                std::string line = raw.get<std::string>();
+                                const std::string nm = spawn.name;
+                                const std::string ph = "{name}";
+                                for (std::size_t pos = line.find(ph); pos != std::string::npos;
+                                     pos = line.find(ph, pos + nm.size()))
+                                    line.replace(pos, ph.size(), nm);
+                                spawn.openingLine = line;
+                                gotGreeting = true;
+                            }
+                        }
+                    }
+                }
+            }
+            if (!gotGreeting && chosen.contains("lines") && chosen["lines"].is_array()
+                && !chosen["lines"].empty()) {
+                std::uniform_int_distribution<std::size_t> ld(0, chosen["lines"].size() - 1);
+                const auto& line = chosen["lines"][ld(rng)];
+                if (line.is_string()) spawn.openingLine = line.get<std::string>();
+            }
         }
         if (chosen.contains("events") && chosen["events"].is_array())
             for (const auto& e : chosen["events"])
