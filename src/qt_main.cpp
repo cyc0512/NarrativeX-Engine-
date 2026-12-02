@@ -2784,9 +2784,10 @@ int main(int argc, char *argv[]) {
             const std::string npcId = hasNpc ? arrivalSpawns[i].id : std::string();
             const QString npcLine = hasNpc
                 ? QString::fromStdString(arrivalSpawns[i].openingLine) : QString();
-            // 1202：有 NPC 时选项直接显示其问候语（问路/叫卖/搭讪…），
-            // 不在 UI 上写「你与XX搭上话」这类僵硬模板；无 NPC 时回落作者动作文案。
-            const QString actText = (!npcLine.isEmpty()) ? npcLine : acts.value(i);
+            // 1202 下午修正：选项始终是作者动作文案（如"沿着湖边散步""静待一会"），
+            // 不写「你与XX搭上话」，也不把 NPC 问候语写在按钮上；
+            // 问候语（问路/叫卖/搭讪…）在点击后由该 NPC 作为台词说出（见下方 arrivalType(npcLine)）。
+            const QString actText = acts.value(i);
             const QString label = QStringLiteral("%1. %2").arg(i + 1).arg(actText);
             QPushButton *btn = new QPushButton(label, arrivalOpts);
             btn->setObjectName("OptionButton");

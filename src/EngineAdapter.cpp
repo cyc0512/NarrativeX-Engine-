@@ -2799,12 +2799,22 @@ static bool isHospitalIntent(const std::string& input) {
     return hasAnyWord(compactInput(input), kWords);
 }
 static bool isStrongRefuse(const std::string& input) {
+    // 1202 下午补全：玩家"带她去医院的意愿"或"拒绝木子因推辞"都算坚持。
+    // 固定2之后只判这一个条件（真->固定4），假一律默认固定3，避免两个都不触发卡死。
     static const std::vector<std::string> kWords = {
-        "不行", "不可以", "不能", "必须去", "一定要", "偏要", "非去不可", "不去不行",
+        // 直接拒绝她的回避
+        "不行", "不可以", "不能", "必须", "一定要", "偏要", "非去不可", "不去不行",
+        "别听她", "别听你的", "不听她", "不由着她", "由不得她", "我说了算", "别由着",
+        "不要听她", "不要听你的", "不能由着她", "不能这么", "不能这样",
+        // 带她就医的意愿（口语化，未必带"医院"二字）
+        "带她去", "带你去", "带你去", "我带你", "带你去看", "带她去看", "带去检查",
+        "去看医生", "看医生", "去看看", "去检查", "检查一下", "去做检查", "检查身体",
+        "得看", "得检查", "要去看看", "还是去", "再去看", "继续去", "去一下", "这就去", "走一趟",
+        // 明确医院意向
         "再去医院", "还是去医院", "得去医院", "就要去"
     };
-    // 在固定2里再次提"医院"即视为强烈要求（她已经回避过一次）。
-    return hasAnyWord(compactInput(input), kWords) || isHospitalIntent(input);
+    const std::string s = compactInput(input);
+    return hasAnyWord(s, kWords) || isHospitalIntent(input);
 }
 
 bool EngineAdapter::checkDollFacts(const std::string& userInput) {
