@@ -1580,7 +1580,9 @@
           "text": "（走向工位）",
           "next": "rt_company_meeting"
         }
-      ]
+      ],
+      "slice_from": 480,
+      "slice_to": 690
     },
     "rt_company_meeting": {
       "type": "dynamic",
@@ -1641,7 +1643,7 @@
       "kind": "scene",
       "auto": false,
       "routine": true,
-      "speaker": "",
+      "speaker": "林如夕",
       "routine_id": "company",
       "routine_role": "slice",
       "timeline": 20,
@@ -1653,8 +1655,8 @@
       "background": "office",
       "presentation": {
         "narrator": "【旁白】：林如夕不时来你工位上“请求帮助”，你{slot:work_mood}，{slot:work_action}。",
-        "npc_text": "",
-        "speaker": ""
+        "npc_text": "前辈，这个表……我真的不太会填。",
+        "speaker": "林如夕"
       },
       "options": [
         {
@@ -1690,7 +1692,7 @@
       "kind": "scene",
       "auto": false,
       "routine": true,
-      "speaker": "",
+      "speaker": "木子因",
       "routine_id": "home",
       "routine_role": "entry",
       "timeline": 20,
@@ -1701,23 +1703,26 @@
       "location": "home",
       "background": "kitchen_dinner",
       "presentation": {
-        "narrator": "【旁白】：门刚推开，一股热气裹着饭菜香扑过来。\n【木子因】：哥哥，回来了？饭还热着。",
-        "npc_text": "",
-        "speaker": "木子因"
+        "narrator": "【旁白】：门刚推开，一股热气裹着饭菜香扑过来。",
+        "npc_text": "哥哥，回来了？饭还热着。",
+        "speaker": "木子因",
+        "portrait_expr": "peek"
       },
       "options": [
         {
           "text": "（换鞋进屋）",
           "next": "rt_home_company"
         }
-      ]
+      ],
+      "slice_from": 1080,
+      "slice_to": 1170
     },
     "rt_home_company": {
       "type": "dynamic",
       "kind": "scene",
       "auto": false,
       "routine": true,
-      "speaker": "",
+      "speaker": "木子因",
       "routine_id": "home",
       "routine_role": "slice",
       "timeline": 20,
@@ -1728,9 +1733,10 @@
       "slice_to": 1290,
       "background": "room_day",
       "presentation": {
-        "narrator": "【旁白】：你坐在桌边处理没看完的文件，她抱着膝盖坐在旁边，安静地翻自己的课本。\n【木子因】：哥哥，今天累吗？",
-        "npc_text": "",
-        "speaker": "木子因"
+        "narrator": "【旁白】：你坐在桌边处理没看完的文件，她抱着膝盖坐在旁边，安静地翻自己的课本。",
+        "npc_text": "哥哥，今天累吗？",
+        "speaker": "木子因",
+        "portrait_expr": "calm"
       },
       "options": [
         {
@@ -1744,7 +1750,7 @@
       "kind": "scene",
       "auto": false,
       "routine": true,
-      "speaker": "",
+      "speaker": "木子因",
       "routine_id": "home",
       "routine_role": "slice",
       "timeline": 20,
@@ -1755,9 +1761,10 @@
       "slice_to": 1380,
       "background": "night_room",
       "presentation": {
-        "narrator": "【旁白】：她替你收好桌上的东西，又把热水推到你手边。\n【木子因】：早点睡，好不好？",
-        "npc_text": "",
-        "speaker": "木子因"
+        "narrator": "【旁白】：她替你收好桌上的东西，又把热水推到你手边。",
+        "npc_text": "早点睡，好不好？",
+        "speaker": "木子因",
+        "portrait_expr": "affection"
       },
       "options": [
         {
@@ -1766,39 +1773,12 @@
         }
       ]
     },
-    "rt_home_goodnight": {
-      "type": "dynamic",
-      "kind": "scene",
-      "auto": false,
-      "routine": true,
-      "speaker": "",
-      "routine_id": "home",
-      "routine_role": "slice",
-      "timeline": 20,
-      "intent": {
-        "description": "到家较早时的晚饭过渡：吃罢饭，她一直跟在你身后。"
-      },
-      "slice_from": 1080,
-      "slice_to": 1170,
-      "background": "kitchen_dinner",
-      "presentation": {
-        "narrator": "【旁白】：吃过饭，你把碗筷收拾停当，她一直跟在你身后。",
-        "npc_text": "",
-        "speaker": ""
-      },
-      "options": [
-        {
-          "text": "（坐下来陪她）",
-          "next": "rt_home_company"
-        }
-      ]
-    },
     "rt_home_night": {
       "type": "dynamic",
       "kind": "scene",
       "auto": false,
       "routine": true,
-      "speaker": "",
+      "speaker": "木子因",
       "routine_id": "home",
       "routine_role": "slice",
       "timeline": 20,
@@ -1812,8 +1792,9 @@
       "advance_to_clock_nextday": true,
       "presentation": {
         "narrator": "【旁白】：你和木子因道了声晚安，回到自己的房间。\n【旁白】：躺在床上，一天的劳累让你很快闭眼。",
-        "npc_text": "",
-        "speaker": ""
+        "npc_text": "……晚安，哥哥。",
+        "speaker": "木子因",
+        "portrait_expr": "calm"
       },
       "options": [
         {

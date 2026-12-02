@@ -1158,7 +1158,8 @@ bool EngineAdapter::tryStartRoutine(const std::string& locationId) {
         const nx::NodeSpec& n = kv.second;
         if (!n.routine || n.routine_id != locationId) continue;
         if (n.routine_role == "entry") entry = &n;
-        if (n.routine_role == "slice") slices.push_back(&n);
+        // 带窗口的节点（含 entry，如 18:00 进门段）都参与起演选择。
+        if (n.slice_from >= 0) slices.push_back(&n);
     }
     if (!entry) return false;
     const int day = 1 + (epochMinute_ + st.world_minutes) / 1440;
@@ -1167,12 +1168,19 @@ bool EngineAdapter::tryStartRoutine(const std::string& locationId) {
     // 4) 选起演切片：当前 clock 落在哪个 slice 窗口就从哪开始；否则用入口。
     const int clock = clockMinuteOfDayLocked();
     const nx::NodeSpec* start = entry;
+    int bestFrom = -1;
     for (const nx::NodeSpec* s : slices) {
-        if (s->slice_from < 0) continue;
         const bool hit = (s->slice_from <= s->slice_to)
             ? (clock >= s->slice_from && clock < s->slice_to)
             : (clock >= s->slice_from || clock < s->slice_to);  // 跨零点窗口
-        if (hit) { start = s; break; }
+        if (!hit) continue;
+        // 多窗口重叠（如 08:00-11:30 门禁 与 09:00-11:30 早会）取最早一段先演，
+        // 后面的由 next 链自然接上；平手按 id 排，保证不受遍历顺序影响。
+        if (bestFrom < 0 || s->slice_from < bestFrom ||
+            (s->slice_from == bestFrom && start && s->id < start->id)) {
+            bestFrom = s->slice_from;
+            start = s;
+        }
     }
     engine_->reroute(start->id);
     std::cout << "【日常链】启动 " << locationId << " -> " << start->id
