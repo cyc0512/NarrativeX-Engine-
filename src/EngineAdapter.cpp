@@ -1182,9 +1182,23 @@ bool EngineAdapter::tryStartRoutine(const std::string& locationId) {
             start = s;
         }
     }
+    // 工作量当天抽一次（用户 1202 裁定：随机判）。整条公司链共用一个结果，
+    // 种子含玩家名与天数：同一天重进/读档不变，换天才换。
+    if (locationId == "company") {
+        const std::string seedText = playerName_ + "|" + std::to_string(day) + "|company|workload";
+        std::mt19937 rng(static_cast<std::mt19937::result_type>(
+            std::hash<std::string>{}(seedText)));
+        all_tags_.erase("work_busy");
+        if (rng() % 2 == 0) all_tags_.insert("work_busy");
+    }
+
     engine_->reroute(start->id);
     std::cout << "【日常链】启动 " << locationId << " -> " << start->id
-              << " clock=" << clock << "\n";
+              << " clock=" << clock
+              << (locationId == "company"
+                      ? (all_tags_.count("work_busy") ? " 工作量=忙" : " 工作量=闲")
+                      : "")
+              << "\n";
     return true;
 }
 
