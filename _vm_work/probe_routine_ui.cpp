@@ -40,7 +40,7 @@ int main() {
         ck(!pgs.empty() && pgs.back().speaker.find("木子因") != std::string::npos,
            "木子因台词页有名牌", pgs.empty() ? "" : pgs.back().speaker);
         ck(e.getCurrentNodePortraitExpr() == "peek", "进门立绘 peek", e.getCurrentNodePortraitExpr());
-        ck(e.getCurrentBackgroundKey() == "kitchen_dinner", "进门背景", e.getCurrentBackgroundKey());
+        ck(e.getCurrentBackgroundKey() == "home_dusk", "进门背景（18:00 黄昏）", e.getCurrentBackgroundKey());
 
         walk(e, 8, "rt_home_wakeup");
         ck(e.getCurrentNode() == "rt_home_wakeup", "走到醒来尾节点", e.getCurrentNode());

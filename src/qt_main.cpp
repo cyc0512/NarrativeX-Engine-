@@ -86,6 +86,11 @@ static SceneStyle sceneStyle(const QString& key) {
     if (key == QStringLiteral("school_corridor"))return SceneStyle{ QColor(18,16,10,90),  90,   QStringLiteral("#d8b56a"), QStringLiteral("#ffe6b0"), 0, 0.84, true  };
     if (key == QStringLiteral("school"))         return SceneStyle{ QColor(16,18,26,100), 100,  QStringLiteral("#c9a86a"), QStringLiteral("#ffd9a0"), 0, 0.86, true  };
     if (key == QStringLiteral("doll_fall"))      return SceneStyle{ QColor(6,10,20,70),    70,   QStringLiteral("#8a93c9"), QStringLiteral("#aab8ff"), 0, 0.84, false };
+    // 家：四时刻同一机位，图本身已带光感，遮罩只压到「文字可读」为止。
+    if (key == QStringLiteral("home_day"))       return SceneStyle{ QColor(10,12,20,55),   55,   QStringLiteral("#c9a86a"), QStringLiteral("#fff2d8"), 0, 0.86, true  };
+    if (key == QStringLiteral("home_dusk"))      return SceneStyle{ QColor(30,16,6,70),    70,   QStringLiteral("#e0a866"), QStringLiteral("#ffd9a0"), 0, 0.86, true  };
+    if (key == QStringLiteral("home_evening"))   return SceneStyle{ QColor(20,12,8,85),    85,   QStringLiteral("#d8a86a"), QStringLiteral("#ffcf96"), 0, 0.88, true  };
+    if (key == QStringLiteral("home_night"))     return SceneStyle{ QColor(6,8,20,105),    105,  QStringLiteral("#8a93c9"), QStringLiteral("#aab8ff"), 0, 0.90, true  };
     // default：遮罩 (8,10,18,140)，中性强调色与白色轮廓光。
     return SceneStyle{ QColor(8,10,18,140), 140, QStringLiteral("#c9a86a"), QStringLiteral("#ffffff"), 0, 0.84, true };
 }
@@ -147,9 +152,16 @@ public:
     // key 变化时把旧图留作 prevBg_，用 fade_ 0->1 做 350ms 交叉淡化。
     void setScene(const QString& key) {
         if (key == sceneKey_) return;
+        // 家的四时刻是同机位同陈设，切的是"时间"不是"地点"：
+        // 走长叠化、去掉中段暗幕，观感就是阳光一点点暗下去、灯一点点亮起来。
+        const bool lapse = sceneKey_.startsWith(QStringLiteral("home_"))
+                        && key.startsWith(QStringLiteral("home_"));
         prevBg_ = bg_;
         loadScene(key);
         fadeAnim_->stop();
+        fadeAnim_->setDuration(lapse ? 1500 : 650);
+        fadeAnim_->setEasingCurve(lapse ? QEasingCurve::InOutSine : QEasingCurve::InOutQuad);
+        dipScale_ = lapse ? 0.0 : 0.32;
         fadeValue_ = 0.0;
         fadeAnim_->start();
     }
@@ -189,7 +201,7 @@ protected:
         // 过场中段压一层暗幕，制造"灯暗了一瞬再亮起"的场景切换感；
         // f=0/1 时 dip=0，截图钩子冻结终帧也不会残留。
         if (f > 0.0 && f < 1.0) {
-            const qreal dip = (1.0 - qAbs(2.0 * f - 1.0)) * 0.32;
+            const qreal dip = (1.0 - qAbs(2.0 * f - 1.0)) * dipScale_;
             p.setOpacity(dip);
             p.fillRect(rect(), QColor(4, 6, 12));
             p.setOpacity(1.0);
@@ -205,6 +217,7 @@ private:
     QImage prevBg_;
     QString sceneKey_;
     qreal fadeValue_ = 1.0;
+    qreal dipScale_ = 0.32;   // 0 = 时间流逝模式（不压暗幕）
     QPropertyAnimation *fadeAnim_ = nullptr;
     void loadScene(const QString& key) {
         sceneKey_ = key;
@@ -1246,6 +1259,8 @@ public:
     }
     void setBackground(const QString& path) {
         pix_ = QPixmap(path);
+        // 家四时刻是「白天也要看得见阳光」的图，整屏压 90 会压成灰；给家单独一档。
+        scrimAlpha_ = path.contains(QStringLiteral("bg_home_")) ? 40 : 90;
         update();
     }
 protected:
@@ -1270,7 +1285,7 @@ protected:
             target = QRect(0, (height() - h) / 2, w, h);
         }
         p.drawPixmap(target, pix_);
-        p.fillRect(rect(), QColor(12, 14, 22, 90));
+        p.fillRect(rect(), QColor(12, 14, 22, scrimAlpha_));
         // 顶部文字区额外压暗，保证标题/副标题在明亮天空上也清晰
         QLinearGradient top(0, 0, 0, 140);
         top.setColorAt(0.0, QColor(12, 14, 22, 200));
@@ -1279,10 +1294,18 @@ protected:
     }
 private:
     QPixmap pix_;
+    int scrimAlpha_ = 90;
 };
 
 // 地点 + 时段 → 背景 key（bg_<key>.jpg 里的 key 部分），给没写 background 的支线节点兜底
 static QString locationSceneKey(const QString& locationId, const QString& daypart) {
+    // 家：四时刻同机位，各取各图（黄昏与入夜分开，不并进 evening→night）
+    if (locationId == QLatin1String("home")) {
+        if (daypart == QLatin1String("dusk"))    return QStringLiteral("home_dusk");
+        if (daypart == QLatin1String("evening")) return QStringLiteral("home_evening");
+        if (daypart == QLatin1String("night"))   return QStringLiteral("home_night");
+        return QStringLiteral("home_day");
+    }
     QString suffix;
     if (daypart == QLatin1String("morning") || daypart == QLatin1String("day")) suffix = QStringLiteral("day");
     else if (daypart == QLatin1String("dusk")) suffix = QStringLiteral("dusk");

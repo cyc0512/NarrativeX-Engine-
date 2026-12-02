@@ -467,8 +467,26 @@ std::string EngineAdapter::getCurrentBackgroundKey() const {
     const std::string id = engine_->state().current_node;
     try {
         const auto& node = doc_.at("nodes").at(id);
-        if (node.contains("background") && node["background"].is_string())
-            return node["background"].get<std::string>();
+        if (node.contains("background") && node["background"].is_string()) {
+            const std::string bg = node["background"].get<std::string>();
+            // "home_time"：家四时刻同一机位，按世界时钟解析成具体图。
+            // 必须用 Locked 版本读时钟——本函数已持有 stateMutex_。
+            if (bg == "home_time") {
+                const int m = clockMinuteOfDayLocked();
+                std::string win = "day";
+                for (const auto& p : dayparts_) {
+                    const bool wrap = p.from > p.to;
+                    const bool hit = wrap ? (m >= p.from || m < p.to)
+                                          : (m >= p.from && m < p.to);
+                    if (hit) { win = p.window.empty() ? p.id : p.window; break; }
+                }
+                if (win == "dusk") return "home_dusk";
+                if (win == "evening") return "home_evening";
+                if (win == "night") return "home_night";
+                return "home_day";  // morning(05-08) 与 day(08-17) 共用白天图
+            }
+            return bg;
+        }
     } catch (...) {}
     return "default";
 }

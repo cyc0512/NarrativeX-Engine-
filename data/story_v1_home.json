@@ -61,7 +61,7 @@
       "kind": "scene",
       "timeline": 1,
       "speaker": "",
-      "background": "apartment_eve",
+      "background": "home_time",
       "presentation": {
         "narrator": "【我】：她的父亲在她五岁时在工地失事，母亲是歌舞厅的女郎，马上给她衔接了个新的继父。\n【我】：后来她的母亲在花天酒地的时候心梗猝死，继父带着她生活了两年。\n【我】：她继父是做汽修生意的，对女孩还算照顾。在她八岁那年，继父认识了一个年轻女人，两人相谈甚欢\n【我】：继父隐瞒了她的存在，两人交往了几天后，昨天开车约会的时候出车祸双双殒命。\n【我】：我哭笑不得地看着眼前失了魂的小丫头。\n【我】：本想着帮她找回家里人，竟然连续遭遇了这么多事吗？\n【我】：小孤星，跟着我的话稍微收敛点就行。\n【我】：我挂了刮了刮她的鼻子，看着她那白到不正常的皮肤，和发黄的头发丝，不免叹了口气。\n【我】：好在养了几年，总算把这病怏怏的身体养好了点。\n【我】：木子因，她的娘看过算命，嫌姓李太冲，便把李因改成了木子因。\n【我】：如今的木子因的眼睛里那些悲哀被喂养的散去了，虽然和同龄人比，还是少了他们的稚气和生机，但这已经足够了。\n【我】：对我而言，她天天能够开心的生活着便好。",
         "npc_text": "",
@@ -84,7 +84,7 @@
       "kind": "scene",
       "timeline": 2,
       "speaker": "木子因",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "【我】：十年的时光把那个嶙峋的少女拉扯得亭亭玉立，如今她十八岁，正在读高三，却没能把她孱弱的身体一并养好。她的皮肤仍是一种略显病态的白。\n【我】：她说不用替她担心，胃病是老毛病，长年累月，并不严重。\n【木子因】：饭刚做好，你先坐着，我去添水。\n【旁白】：坐在餐桌旁，热气腾腾的饭菜不经意间让你身心一暖。\n【旁白】：长年累月，木子因买的都是你爱吃的菜回来。",
         "npc_text": "",
@@ -107,7 +107,7 @@
       "kind": "scene",
       "timeline": 3,
       "speaker": "木子因",
-      "background": "apartment_eve",
+      "background": "home_time",
       "presentation": {
         "narrator": "【我】：自从来到家里，她便一直坚持着包揽所有家务。当时我想，这样或许能让她少一点负担，便答应了下来。\n【我】：她上初中时，我以学业重要为理由争夺这些家务事，被驳回了。\n【我】：她说她在培养自己的生活能力。\n【我】：上高中时，我以学业负担更重让她少做点家务，至少做饭让我来就行了。\n【我】：又被驳回了。她说工作的人就好好工作，学习太简单了。\n【我】：我看着她霸榜年级的成绩沉默了。\n【我】：本来要上晚自习到九点，老师特意给她批了假，让她提前回来休息。\n【我】：我当时连忙请了半天假去学校见老师，想着让老师劝劝她，高考最重要。\n【我】：后来老师跟我说，让她在家里好好休息吧，孩子的学习不用我们愁了，反而是家长要多关心关心孩子的身体。\n【我】：我被老师数落了一番，问我是不是没给孩子吃饱，胳膊瘦得他们老师看了都心疼。\n【我】：几年过去了，我在家里彻底沦为了一个懒汉。\n【旁白】：木子因将围裙解下放好，将水杯放在桌前。\n【旁白】：她扯下发绳，及腰的长发如瀑布般散落。看向仍在发呆的你，眸光一怔。",
         "npc_text": "",
@@ -130,7 +130,7 @@
       "kind": "scene",
       "timeline": 4,
       "speaker": "木子因",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "",
         "npc_text": "哥哥，是不喜欢吃吗？",
@@ -160,7 +160,7 @@
       "kind": "scene",
       "timeline": 5,
       "speaker": "木子因",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：你笑着挠了挠头，赶紧动筷。",
         "npc_text": "",
@@ -184,7 +184,7 @@
       "kind": "scene",
       "timeline": 5,
       "speaker": "木子因",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：木子因面颊微红，细碎地点了点头。\n【木子因】：哥哥，吃这个。\n【旁白】：少女将肉菜夹到你的碗中，眼中只余得下你的身影。",
         "npc_text": "",
@@ -213,7 +213,7 @@
       "kind": "scene",
       "timeline": 6,
       "speaker": "",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：饭菜依旧诱人而可口。\n【旁白】：木子因的学习能力快得惊人。刚学会做菜时她还需要翻阅食谱和教程，可只是一年过去，她便学会了八大菜系的各色食味。现在你敢肯定，一般的星级大厨都绝对没你妹妹做的菜好吃。\n【旁白】：裤兜里的手机不合时宜地连续震动着。",
         "npc_text": "",
@@ -237,7 +237,7 @@
       "kind": "scene",
       "timeline": 7,
       "speaker": "经理",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：掏出手机，数条@你的消息宛若车水马龙滑落到底。",
         "npc_text": "上面发来指派，对各部门需要进行岗位优化与人员精简。\n\n这里按照入职时间以及绩效综合排列了我们部门状况。\n\n副主管，@{PLAYER}，公司外包的几个项目你去催一下进度，该走的审批都核对一遍，周日前汇总给我。\n\n@{PLAYER}，另外，最近公司在查员工的工作投入度，让他们不想卷铺盖就多加点班，我们部门总绩效要是最低的，恐怕你的位置都保不住。",
@@ -264,7 +264,7 @@
       "kind": "scene",
       "timeline": 8,
       "speaker": "",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：看完消息，你只觉无比的心累。\n【旁白】：你瞬间没了胃口，但还是象征性的扒完了碗里的饭。",
         "npc_text": "",
@@ -285,7 +285,7 @@
       "kind": "scene",
       "timeline": 9,
       "speaker": "木子因",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "",
         "npc_text": "哥哥，心情不好吗？",
@@ -318,7 +318,7 @@
       "kind": "scene",
       "timeline": 10,
       "speaker": "木子因",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "",
         "npc_text": "嗯。那就好。\n\n……那我不问了。",
@@ -346,7 +346,7 @@
       "kind": "scene",
       "timeline": 10,
       "speaker": "木子因",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "",
         "npc_text": "那就……先别想了。\n\n今天早点睡，好不好？",
@@ -374,7 +374,7 @@
       "kind": "scene",
       "timeline": 11,
       "speaker": "",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：坐在椅子上，木子因抱了抱你的上身，没有过多的言语，只是用手温柔的抚着你的胳膊。",
         "npc_text": "",
@@ -395,7 +395,7 @@
       "kind": "scene",
       "timeline": 8,
       "speaker": "木子因",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：安排完琐事，电话里只剩一阵忙音，你双眼麻木地瘫在椅子上。\n【旁白】：木子因在桌下握着你的手磨蹭着，似是想让你好受一点。",
         "npc_text": "",
@@ -423,7 +423,7 @@
       "kind": "scene",
       "timeline": 8,
       "speaker": "经理",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：话刚说出口，那头沉默了半秒。",
         "npc_text": "公司里有谁不忙，让你做个事不是刮风就是下雨！",
@@ -460,7 +460,7 @@
       },
       "terminal": true,
       "speaker": "经理",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：经理喘着粗气，在电话那头都能听到他摔手机的声音。\n【旁白】：不一会，公司群里便出现了一大堆@自己的消息。",
         "npc_text": "",
@@ -478,7 +478,7 @@
       "kind": "scene",
       "timeline": 12,
       "speaker": "",
-      "background": "apartment_eve",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：这一晚你没怎么说话，她也没多问一句。\n【旁白】：灯关掉之后，屋里只剩下窗外偶尔驶过的车声。",
         "npc_text": "",
@@ -503,7 +503,7 @@
         "violation_count": 2
       },
       "speaker": "木子因",
-      "background": "night_room",
+      "background": "home_time",
       "presentation": {
         "narrator": "我忽然发现她不对劲。她把碗一只一只叠好，轻轻推到桌角，动作慢得不像她；屋子里只剩冰箱的低鸣，一下，一下。\n灯光下她的脸平静得反常——平静得让我后颈发凉。",
         "npc_text": "哥哥，问你个事哦——我的生日，是哪天？你收养我的时候，我几岁？还有……我最爱吃的，是什么？",
@@ -522,7 +522,7 @@
       "timeline": 3,
       "terminal": true,
       "speaker": "木子因",
-      "background": "night_room",
+      "background": "home_time",
       "presentation": {
         "narrator": "天台，风很冷。栏杆外是整座城市的灯海。她微笑着让我闭上眼——我从那个笑里嗅到一丝不对劲，可已经来不及了。她从身后环住我，水果刀抵上喉间。一下，又一下。\n\n'还我的哥哥……还我的哥哥……'她贴着我的耳边一遍遍呢喃。我费力地睁开眼，看见她的眸子——有泪，有绝望，也有恨，就好像我把她的哥哥吃了似的……\n\n不过，事实确实如此了。\n\n我的意识在血泊里一点点沉下去。耳畔的哭声渐渐远了，最后传来的是玻璃碎裂的声音——可我们家在八楼，怎么会……\n\n我最后看到的，是她从窗台坠下去的背影。长发在夜风里飘荡，泪痕未干，碎玻璃在灯海上空散成寒光。那一瞬间，被永远定格。",
         "npc_text": "",
@@ -539,7 +539,7 @@
       "kind": "scene",
       "timeline": 3,
       "speaker": "木子因",
-      "background": "night_room",
+      "background": "home_time",
       "presentation": {
         "narrator": "她盯着我看了很久，久到我手心开始出汗。然后她忽然松了口气，眉眼一点点软下来。\n原来她要的，只是我记得。",
         "npc_text": "……哼，居然还记得。哥哥最讨厌了。去吃饭吧。",
@@ -1304,7 +1304,7 @@
       "kind": "scene",
       "timeline": 19,
       "speaker": "",
-      "background": "apartment_eve",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：林如夕发来消息。\n（短信）【林如夕】：前辈，怎么这么突然？？呜呜呜，这公司也太绝情了吧，把人当牲口一样一点休息时间都不让有……\n【旁白】：你关闭了手机，没有回复。",
         "npc_text": "",
@@ -1329,7 +1329,7 @@
       "timeline": 20,
       "auto": false,
       "speaker": "",
-      "background": "apartment_eve",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：你打开房门，对即将到来的盘问有些心虚。\n【林如夕】：哥哥，你今天怎么{RETURN_LINE}回来？\n【旁白】：你张了张嘴，不知道怎么把自己被辞退的消息告知妹妹。\n【旁白】：思索间，柔软的小人却已贴在了你的怀里。\n【旁白】：你的笔尖触及着她飞瀑般的长发，薰衣草味的幽香沁人心脾。\n【木子因】：哥，你的眼睛里好浑浊…好疲惫。\n【木子因】：你真的好辛苦…好好休息一下好吗？",
         "npc_text": "",
@@ -1366,7 +1366,7 @@
       "timeline": 21,
       "terminal": true,
       "speaker": "",
-      "background": "apartment_eve",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：你向妹妹大致说明了原因，感到有些丢人的你把半张脸埋进了衣领底下。\n【旁白】：木子因紧紧地抱着你。\n【木子因】：哥，你已经做的足够…足够好了。\n【木子因】：没关系的，不用再想工作的事了。\n【木子因】：好好的…睡一觉吧。\n【旁白】：ending——失业。",
         "npc_text": "",
@@ -1385,7 +1385,7 @@
       "kind": "scene",
       "timeline": 8,
       "speaker": "",
-      "background": "night_room",
+      "background": "home_time",
       "time_cost": 320,
       "presentation": {
         "narrator": "【旁白】：坐在椅子上，木子因抱了抱你的上身，没有过多的言语，只是用手温柔的抚着你的胳膊。\n【旁白】：夜色深了，你回到自己的房间。\n【旁白】：躺在床上，一天的疲惫让你很快合眼。\n【旁白】：梦里，无数混乱的思绪像蜈蚣一样爬满了你的大脑。\n【旁白】：恍惚间，你似乎听到了房门传来轻微的开门声…",
@@ -1410,7 +1410,7 @@
       "kind": "scene",
       "timeline": 9,
       "speaker": "",
-      "background": "room_day",
+      "background": "home_time",
       "time_cost": 480,
       "presentation": {
         "narrator": "【我】：新的一天……\n【我】：今天怎么安排好呢……",
@@ -1434,7 +1434,7 @@
       "kind": "scene",
       "timeline": 10,
       "speaker": "",
-      "background": "room_day",
+      "background": "home_time",
       "on_exit": "map",
       "presentation": {
         "narrator": "",
@@ -1701,7 +1701,7 @@
       },
       "segment": "routine.home",
       "location": "home",
-      "background": "kitchen_dinner",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：门刚推开，一股热气裹着饭菜香扑过来。",
         "npc_text": "哥哥，回来了？饭还热着。",
@@ -1731,7 +1731,7 @@
       },
       "slice_from": 1170,
       "slice_to": 1290,
-      "background": "room_day",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：你坐在桌边处理没看完的文件，她抱着膝盖坐在旁边，安静地翻自己的课本。",
         "npc_text": "哥哥，今天累吗？",
@@ -1759,7 +1759,7 @@
       },
       "slice_from": 1290,
       "slice_to": 1380,
-      "background": "night_room",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：她替你收好桌上的东西，又把热水推到你手边。",
         "npc_text": "早点睡，好不好？",
@@ -1787,7 +1787,7 @@
       },
       "slice_from": 1380,
       "slice_to": 1440,
-      "background": "night_room",
+      "background": "home_time",
       "advance_to_clock": 360,
       "advance_to_clock_nextday": true,
       "presentation": {
@@ -1816,7 +1816,7 @@
         "description": "次日 06:00 醒来：新的一天，前往地图。"
       },
       "on_exit": "map",
-      "background": "room_day",
+      "background": "home_time",
       "presentation": {
         "narrator": "【旁白】：清晨的阳光透过窗户照射在你的脸上。\n【旁白】：你的意识渐渐苏醒，朦胧地睁开双眼。\n【我】：又是新的一天啊…",
         "npc_text": "",
