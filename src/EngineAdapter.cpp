@@ -529,6 +529,20 @@ std::string clock_hhmm(int minutes) {
 }
 }  // namespace
 
+// v7 日常链槽位替换：文本里的 {slot:work_mood} / {slot:work_action} 按状态标签
+// 替换成对应文本；两个槽位共用 work_busy 判定，保证「闲暇→指点 / 焦灼→训斥」联动。
+// 未声明槽位的普通节点原样返回，零影响。
+static std::string applyRoutineSlots(std::string text, bool busy) {
+    auto rep = [&](const std::string& token, const std::string& idle, const std::string& heavy) {
+        std::size_t p;
+        while ((p = text.find(token)) != std::string::npos)
+            text.replace(p, token.size(), busy ? heavy : idle);
+    };
+    rep("{slot:work_mood}",   "闲暇无事",   "忙的焦灼");
+    rep("{slot:work_action}", "指点了她一番", "给她训斥走了");
+    return text;
+}
+
 void EngineAdapter::loadWorldClock() {
     std::ifstream f(resolveDataPath("../data/world_clock.json"));
     if (!f.good()) {
@@ -1053,6 +1067,162 @@ bool EngineAdapter::tryStartSegment(const std::string& locationId, const std::st
     return false;
 }
 
+
+// ===========================================================================
+//  v7 日常链 routine（2026-12-02）
+//  设计口径：日常链与剧情链正交、优先级更低，走独立通道不进 Frontier。
+//  - 进入地点先仲裁：剧情链可触发 → 让剧情链；否则启动日常链。
+//  - 日常链演出中每个切片边界统一检查剧情链（固定时间链 + 动态隐藏链），
+//    命中即中断让位，让位后不恢复（玩家再进地点按新的一次进入重演）。
+// ===========================================================================
+
+bool EngineAdapter::isInRoutine() const {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (!engine_ || !catalog_) return false;
+    const nx::NodeSpec* n = catalog_->find(engine_->state().current_node);
+    return n && n->routine;
+}
+
+void EngineAdapter::markRoutineCompleteIfTail(const nx::NodeSpec* node) {
+    if (!node || !node->routine || node->routine_role != "tail") return;
+    const std::lock_guard<std::mutex> g(stateMutex_);
+    const int day = 1 + (epochMinute_ + (engine_ ? engine_->state().world_minutes : 0)) / 1440;
+    const std::string mark = "routine_done:" + node->routine_id + "@D" + std::to_string(day);
+    if (all_tags_.count(mark)) return;
+    all_tags_.insert(mark);
+    std::cout << "【日常链】完成 " << node->routine_id << " 第" << day << "天\n";
+}
+
+// 判断某地此刻是否有「剧情链」入口可触发（不含 routine）。
+// 复用 SegmentGate 的 trigger_satisfied 口径；世界时钟闸门另按 t0/窗口判定。
+static bool storyEntryArmedAt(const nx::Catalog& cat, const nx::GameState& st,
+                              const std::string& locationId, int wm, bool allowDynamic) {
+    for (const auto& kv : cat.nodes) {
+        const nx::NodeSpec& n = kv.second;
+        if (n.routine || n.segment.empty()) continue;
+        if (n.location != locationId) continue;
+        if (n.chain_role != "entry" && n.chain_role != "single") continue;
+        // 固定链窗口：到点且未过期
+        if (n.ntype == nx::NodeType::Fixed) {
+            if (n.t0 < 0 || wm < n.t0) continue;
+            if (n.fixed_window >= 0 && wm > n.t0 + n.fixed_window) continue;
+        } else if (n.ntype == nx::NodeType::Dynamic) {
+            if (!allowDynamic) continue;          // 动态链由调用方决定是否参与
+            if (n.t0 >= 0 && wm < n.t0) continue;
+            if (!nx::trigger_satisfied(n.trigger, st)) continue;
+        }
+        if (n.trigger.max_world_minutes >= 0 && wm > n.trigger.max_world_minutes) continue;
+        // 已完成的 single 链不再视为可触发
+        const std::string done = "chain_done:" + (n.tail_mark.empty() ? n.chain_id : n.tail_mark);
+        if (!n.tail_mark.empty() && st.has_tag(done)) continue;
+        return true;
+    }
+    return false;
+}
+
+bool EngineAdapter::tryStartRoutine(const std::string& locationId) {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (!engine_ || !catalog_) return false;
+    if (locationId != "company" && locationId != "home") return false;
+    if (engine_->state().location != locationId) return false;
+    const nx::GameState& st = engine_->state();
+    const int wm = st.world_minutes;
+
+    // 1) 剧情链优先：主线/支线/世界 NPC 支线入口此刻可触发 → 日常链不启动。
+    if (storyEntryArmedAt(*catalog_, st, locationId, wm, /*allowDynamic=*/true)) {
+        std::cout << "【日常链】" << locationId << " 让位剧情链，日常链不启动\n";
+        return false;
+    }
+    // 2) 固定时间链 + 动态隐藏链到点（跨地点的全局剧情，如 12:00 学校链）也优先。
+    for (const auto& kv : catalog_->nodes) {
+        const nx::NodeSpec& n = kv.second;
+        if (n.routine) continue;
+        bool armed = false;
+        if (n.time_triggered) {
+            const int at = (n.t0 >= 0) ? n.t0 : n.trigger.min_world_minutes;
+            if (at >= 0 && wm >= at) armed = true;
+        } else if (n.preempt_story && n.ntype == nx::NodeType::Dynamic) {
+            if ((n.t0 < 0 || wm >= n.t0) && nx::trigger_satisfied(n.trigger, st)) armed = true;
+        }
+        if (!armed) continue;
+        if (n.trigger.max_world_minutes >= 0 && wm > n.trigger.max_world_minutes) continue;
+        if (all_tags_.count("time_trigger_fired:" + n.id)) continue;
+        std::cout << "【日常链】" << locationId << " 让位全局剧情链 " << n.id << "\n";
+        return false;
+    }
+
+    // 3) 找该地点日常链入口；若今天已完成则不再启动（每天一次）。
+    const nx::NodeSpec* entry = nullptr;
+    std::vector<const nx::NodeSpec*> slices;
+    for (const auto& kv : catalog_->nodes) {
+        const nx::NodeSpec& n = kv.second;
+        if (!n.routine || n.routine_id != locationId) continue;
+        if (n.routine_role == "entry") entry = &n;
+        if (n.routine_role == "slice") slices.push_back(&n);
+    }
+    if (!entry) return false;
+    const int day = 1 + (epochMinute_ + st.world_minutes) / 1440;
+    if (all_tags_.count("routine_done:" + locationId + "@D" + std::to_string(day))) return false;
+
+    // 4) 选起演切片：当前 clock 落在哪个 slice 窗口就从哪开始；否则用入口。
+    const int clock = clockMinuteOfDayLocked();
+    const nx::NodeSpec* start = entry;
+    for (const nx::NodeSpec* s : slices) {
+        if (s->slice_from < 0) continue;
+        const bool hit = (s->slice_from <= s->slice_to)
+            ? (clock >= s->slice_from && clock < s->slice_to)
+            : (clock >= s->slice_from || clock < s->slice_to);  // 跨零点窗口
+        if (hit) { start = s; break; }
+    }
+    engine_->reroute(start->id);
+    std::cout << "【日常链】启动 " << locationId << " -> " << start->id
+              << " clock=" << clock << "\n";
+    return true;
+}
+
+bool EngineAdapter::checkRoutinePreempt() {
+    std::lock_guard<std::mutex> g(stateMutex_);
+    if (!engine_ || !catalog_) return false;
+    const nx::NodeSpec* cur = catalog_->find(engine_->state().current_node);
+    if (!cur || !cur->routine || !cur->preemptable) return false;
+    const nx::GameState& st = engine_->state();
+    const int wm = st.world_minutes;
+
+    // 在切片边界统一检查两类剧情链（同等地位）：
+    //  a) time_triggered 固定时间链到点（如 12:00 学校链）
+    //  b) preempt_story 动态隐藏链此刻满足条件
+    std::vector<std::pair<int, std::string>> due;
+    for (const auto& kv : catalog_->nodes) {
+        const nx::NodeSpec& n = kv.second;
+        if (n.routine) continue;
+        bool armed = false;
+        int at = -1;
+        if (n.time_triggered && (n.chain_role == "entry" || n.chain_role == "single")) {
+            at = (n.t0 >= 0) ? n.t0 : n.trigger.min_world_minutes;
+            if (at >= 0 && wm >= at) armed = true;
+        } else if (n.preempt_story && n.ntype == nx::NodeType::Dynamic
+                   && (n.chain_role == "entry" || n.chain_role == "single")) {
+            at = n.t0;
+            if (at < 0) at = 0;
+            if (wm >= at && nx::trigger_satisfied(n.trigger, st)) armed = true;
+        }
+        if (!armed) continue;
+        if (n.trigger.max_world_minutes >= 0 && wm > n.trigger.max_world_minutes) continue;
+        const std::string fired = "time_trigger_fired:" + n.id;
+        if (all_tags_.count(fired)) continue;
+        due.emplace_back(at, n.id);
+    }
+    if (due.empty()) return false;
+    std::sort(due.begin(), due.end());
+    const std::string target = due.front().second;
+    all_tags_.insert("time_trigger_fired:" + target);
+    engine_->reroute(target);
+    persist();
+    absenceInterruptPending_ = true;
+    std::cout << "【日常链】切片边界让位剧情链 " << target << "（不恢复日常链）\n";
+    return true;
+}
+
 bool EngineAdapter::isGameOver() {
     std::lock_guard<std::mutex> g(stateMutex_);
     return engine_ ? engine_->is_over() : true;
@@ -1252,6 +1422,11 @@ std::vector<StoryPage> EngineAdapter::getCurrentNodePages() {
         shownSpeaker = fallbackSpeakerOverride_;
     else
         shownSpeaker = n->speaker_display.empty() ? n->speaker : n->speaker_display;
+    if (n->routine) {
+        const bool busy = all_tags_.count("work_busy") != 0;
+        return buildPages(applyRoutineSlots(p.narrator, busy),
+                          applyRoutineSlots(p.npc_text, busy), shownSpeaker);
+    }
     return buildPages(p.narrator, p.npc_text, shownSpeaker);
 }
 
@@ -3652,6 +3827,7 @@ StepResult EngineAdapter::step(const std::string& input) {
             for (const auto& t : target_node->effects.add_tags) addTag(t);
             for (const auto& t : target_node->effects.remove_tags) removeTag(t);
             markChainCompleteIfTail(target_node);
+            markRoutineCompleteIfTail(target_node);
             // reroute（1b~1f 确定性分流 / Dynamic_Pull）后内核已按原目标结算 effects，
             // 这里补结算【最终】目标节点的道具，避免『报告单』这类分支奖励丢失。
             {
@@ -3695,6 +3871,29 @@ StepResult EngineAdapter::step(const std::string& input) {
         advanceWorldMinutes(cost);
         std::cout << "【世界时钟】" << clockLabel() << " (" << daypartText() << ") +"
                   << cost << "min\n";
+    }
+
+    // 6b-2. v7 日常链：节点声明 advance_to_clock 时，把时钟推进到当日该钟点。
+    //        目标 <= 当前钟点视为次日（如 23:00 晚安 → 06:00 醒来）。
+    //        与 6b 的节点成本互斥：有 advance_to_clock 时以绝对钟点为准。
+    if (!internalAdvance && catalog_ && !tr.to_node.empty() && tr.to_node != "-1") {
+        std::lock_guard<std::mutex> g(stateMutex_);
+        const nx::NodeSpec* to_n = catalog_->find(tr.to_node);
+        if (to_n && to_n->advance_to_clock >= 0) {
+            const int target = to_n->advance_to_clock;
+            const int now = clockMinuteOfDayLocked();
+            int delta = target - now;
+            if (delta <= 0) {
+                if (to_n->advance_to_clock_nextday) delta += 1440;  // 次日目标
+                else delta = 0;                                     // 已过当日目标：不回拨
+            }
+            if (delta > 0) {
+                engine_->advance_world_minutes(delta);
+                std::cout << "【日常链】时间跳跃 -> "
+                          << clock_hhmm(clockMinuteOfDayLocked())
+                          << " +" << delta << "min\n";
+            }
+        }
     }
 
     // 6c. 心理沉淀（B 方案）：本轮台词已经生成完才结算，保证玩家看到的是沉淀前的语气。

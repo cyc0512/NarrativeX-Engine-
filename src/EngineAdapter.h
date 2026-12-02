@@ -254,6 +254,18 @@ public:
     // 尝试启动片段：校验 location + npc 门控后 reroute 到入口节点；返回是否成功
     bool tryStartSegment(const std::string& locationId, const std::string& npc);
 
+    // ---- v7 日常链 routine（2026-12-02）----
+    // 进入公司/家时的仲裁：该地点若有任一剧情链入口此刻可触发，返回 false（让剧情链先走）；
+    // 否则启动该地点的日常链（按当前钟点选 slice 起演），返回 true。
+    bool tryStartRoutine(const std::string& locationId);
+    // 日常链切片边界检查：当前处于 routine 节点且可抢占时，扫 time_triggered 固定链
+    // 与 preempt_story 动态链，命中则让位剧情链（中断且不恢复）。返回是否发生了跳转。
+    bool checkRoutinePreempt();
+    // routine tail 节点写 routine_done:<routine_id>@D<n> 标记，每天独立、按天复用。
+    void markRoutineCompleteIfTail(const nx::NodeSpec* node);
+    // 当前节点是否属于日常链（UI 据此判断演出中抢占）。
+    bool isInRoutine() const;
+
     // ---- 自由探索态（v5.1）----
     // 地点场景旁白：按"天|地点|时段|同行"缓存；失败或未配置 API 时回退地点 brief，不阻塞进页。
     // 返回 1–3 句第二人称叙述（"你"），心理活动不由旁白承担。

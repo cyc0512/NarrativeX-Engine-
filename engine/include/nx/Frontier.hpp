@@ -112,6 +112,8 @@ public:
         // v5.1：支线节点（auto=false）不进候选池，只能由编排层显式 reroute 进入。
         // 放在最前面的成本最低，也避免支线节点被 requires/phase 等条件误判后混入短名单。
         if (!n->auto_match) return BlockReason::GroupLocked;
+        // v7：日常链不进剧情候选池，只由地点入口显式仲裁启动。
+        if (n->routine) return BlockReason::GroupLocked;
         if (n->terminal) return BlockReason::Terminal;
         if (st.seq < n->min_step) return BlockReason::Future;
         if (st.seq > n->max_step) return BlockReason::Expired;     // 永久失效

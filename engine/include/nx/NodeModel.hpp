@@ -209,6 +209,32 @@ struct NodeSpec {
     // v6：节点级时间代价（分钟）；-1 = 由编排层按世界时钟规则推导（同场景 / 换幕）。
     int time_cost = -1;
 
+    // ---- v7：日常链 routine（2026-12-02）----
+    // routine：该节点属于「日常链」（公司/家等可复用地点链）。日常链不进 Frontier 候选池，
+    //          由地点入口显式仲裁启动；每天复用，完成标记写 routine_done:<id>@D{n}，
+    //          与剧情链的 chain_done 完全隔离，不参与 require_chains 依赖判定。
+    // routine_id：日常链归属（"company" / "home"）。
+    // slice_from / slice_to：切片在当日钟点上的窗口（分钟 0..1439）；进入地点时按当前
+    //                       clock 选落在窗口内的切片起演。-1/-1 = 非切片节点（入口/尾）。
+    // advance_to_clock：演完该节点后把世界时钟推进到当日这个钟点（分钟）；目标 <= 当前
+    //                   钟点按次日处理。用于「18:00 下班」「次日 06:00 醒来」的整段跳跃。
+    // preemptable：该 routine 节点允许在切片边界被剧情链抢占（默认 true）。
+    // preempt_story：剧情链入口声明「允许抢占日常链」；缺省 false，避免旷工/公司链被误抢。
+    bool routine = false;
+    std::string routine_id;
+    int slice_from = -1;
+    int slice_to = -1;
+    int advance_to_clock = -1;
+    // advance_to_clock_nextday：目标钟点 <= 当前时是否按次日处理。
+    //   true  = 次日（如 23:00 晚安 → 06:00 醒来）
+    //   false = 当日（如 18:00 下班；若已过 18:00 则不回拨，就地演完）
+    bool advance_to_clock_nextday = false;
+    bool preemptable = true;
+    bool preempt_story = false;
+    // routine_role：日常链内部角色 "entry" / "slice" / "tail"；空串=不是日常链节点。
+    // 独立于 chain_role，故 routine 链不进 Catalog 的 chain 索引，也不受剧情链 lint 约束。
+    std::string routine_role;
+
     // ---- v5.1：NPC 内联支线（2026-11-27）----
     //  auto_match：是否参与文本过滤漏斗的自动匹配。默认 true（旧行为）。
     //              由 world_npcs.json 合并进来的支线节点一律 false：只能被显式 reroute 进入，

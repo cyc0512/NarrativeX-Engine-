@@ -3440,7 +3440,9 @@ int main(int argc, char *argv[]) {
     // 旷工链在时钟结算后可能已 reroute；这里统一切到游戏页并记住来自哪一页。
     maybeShowAbsenceInterrupt = [&]() -> bool {
         engine.checkTimeTriggers();
-        if (!engine.consumeAbsenceInterrupt()) return false;
+        // v7 日常链切片边界抢占：固定时间链 + 动态隐藏链同等检查。
+        // 只有当前处于 routine 节点且可抢占时 checkRoutinePreempt 才会动作。
+        if (!engine.consumeAbsenceInterrupt() && !engine.checkRoutinePreempt()) return false;
         pageBeforeInterrupt = stackedWidget->currentWidget();
         currentPageIndex = 0;
         refreshUI();
@@ -3828,6 +3830,12 @@ int main(int argc, char *argv[]) {
                 if (afterSegmentStart) afterSegmentStart();
                 return;
             }
+        }
+        // v7 日常链：主线入口未启动时，尝试公司/家日常链（剧情链已在 engine 内仲裁优先）。
+        if (engine.tryStartRoutine(selectedLocation.id.toStdString())) {
+            engine.persist();
+            if (afterSegmentStart) afterSegmentStart();
+            return;
         }
         refreshArrival();
         stackedWidget->setCurrentWidget(arrivalPage);

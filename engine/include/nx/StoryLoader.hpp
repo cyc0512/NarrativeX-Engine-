@@ -472,6 +472,17 @@ private:
         //     作者可写 time_cost: 480 表示「这一节点过去了半天」（如 睡去→次日清晨）。
         n.time_cost = raw.value("time_cost", -1);
 
+        // v7：日常链字段（additive，缺省 false/-1，旧剧本零影响）
+        n.routine = raw.value("routine", false);
+        n.routine_id = opt_str(raw, "routine_id");
+        n.slice_from = raw.value("slice_from", -1);
+        n.slice_to = raw.value("slice_to", -1);
+        n.advance_to_clock = raw.value("advance_to_clock", -1);
+        n.advance_to_clock_nextday = raw.value("advance_to_clock_nextday", false);
+        n.preemptable = raw.value("preemptable", true);
+        n.preempt_story = raw.value("preempt_story", false);
+        n.routine_role = opt_str(raw, "routine_role");
+
         // v5.1：NPC 内联支线字段（additive，缺省 auto=true/on_exit=""，不影响旧剧本）
         n.auto_match = raw.value("auto", true);
         n.on_exit    = opt_str(raw, "on_exit");

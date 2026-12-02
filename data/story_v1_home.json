@@ -1554,9 +1554,303 @@
       "chain_id": "seg_absence_warn2",
       "chain_role": "tail",
       "tail_mark": "seg_absence_warn2.continue"
+    },
+    "rt_company_gate": {
+      "type": "dynamic",
+      "kind": "scene",
+      "auto": false,
+      "routine": true,
+      "speaker": "",
+      "routine_id": "company",
+      "routine_role": "entry",
+      "timeline": 20,
+      "intent": {
+        "description": "进入公司：门禁到岗，开始一天的工作日常链。"
+      },
+      "segment": "routine.company",
+      "location": "company",
+      "background": "office",
+      "presentation": {
+        "narrator": "【旁白】：刷卡机“滴”一声，闸门打开。\n【旁白】：你走进办公区，朝自己的工位走去。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "options": [
+        {
+          "text": "（走向工位）",
+          "next": "rt_company_meeting"
+        }
+      ]
+    },
+    "rt_company_meeting": {
+      "type": "dynamic",
+      "kind": "scene",
+      "auto": false,
+      "routine": true,
+      "speaker": "",
+      "routine_id": "company",
+      "routine_role": "slice",
+      "timeline": 20,
+      "intent": {
+        "description": "工位早会：给组里分派任务，轻车熟路地摸鱼。"
+      },
+      "slice_from": 540,
+      "slice_to": 690,
+      "background": "office",
+      "presentation": {
+        "narrator": "【旁白】：抵达工位，同往常一样给组里的员工开了个早会，你轻车熟路地将近期项目的任务分派好，摸了会鱼。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "options": [
+        {
+          "text": "（继续）",
+          "next": "rt_company_lunch"
+        }
+      ]
+    },
+    "rt_company_lunch": {
+      "type": "dynamic",
+      "kind": "scene",
+      "auto": false,
+      "routine": true,
+      "speaker": "",
+      "routine_id": "company",
+      "routine_role": "slice",
+      "timeline": 20,
+      "intent": {
+        "description": "员工餐：配置丰富却有最讨厌的红烧鱼和毛豆烧肉。"
+      },
+      "slice_from": 690,
+      "slice_to": 810,
+      "background": "office",
+      "presentation": {
+        "narrator": "【旁白】：饭间，公司今天的员工餐配置极为丰富（是你最讨厌的红烧鱼），甚至还给所有员工点了一杯蓝色鹿的咖啡（还有未如嚼蜡的毛豆烧肉）。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "options": [
+        {
+          "text": "（继续）",
+          "next": "rt_company_linruxi"
+        }
+      ]
+    },
+    "rt_company_linruxi": {
+      "type": "dynamic",
+      "kind": "scene",
+      "auto": false,
+      "routine": true,
+      "speaker": "",
+      "routine_id": "company",
+      "routine_role": "slice",
+      "timeline": 20,
+      "intent": {
+        "description": "林如夕来工位请求帮助：按 work_busy 标签联动闲暇/焦灼语气。"
+      },
+      "slice_from": 810,
+      "slice_to": 1080,
+      "background": "office",
+      "presentation": {
+        "narrator": "【旁白】：林如夕不时来你工位上“请求帮助”，你{slot:work_mood}，{slot:work_action}。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "options": [
+        {
+          "text": "（继续）",
+          "next": "rt_company_offwork"
+        }
+      ]
+    },
+    "rt_company_offwork": {
+      "type": "dynamic",
+      "kind": "scene",
+      "auto": false,
+      "routine": true,
+      "speaker": "",
+      "routine_id": "company",
+      "routine_role": "tail",
+      "timeline": 20,
+      "intent": {
+        "description": "18:00 下班：时间快进到六点，走出公司回地图。"
+      },
+      "advance_to_clock": 1080,
+      "advance_to_clock_nextday": false,
+      "on_exit": "map",
+      "background": "office",
+      "presentation": {
+        "narrator": "【旁白】：窗外天色暗下来，时钟指向 18:00。\n【旁白】：你收拾好东西，走出了公司。",
+        "npc_text": "",
+        "speaker": ""
+      }
+    },
+    "rt_home_arrive": {
+      "type": "dynamic",
+      "kind": "scene",
+      "auto": false,
+      "routine": true,
+      "speaker": "",
+      "routine_id": "home",
+      "routine_role": "entry",
+      "timeline": 20,
+      "intent": {
+        "description": "18:00 后回家：木子因迎上来，饭还热着。"
+      },
+      "segment": "routine.home",
+      "location": "home",
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "【旁白】：门刚推开，一股热气裹着饭菜香扑过来。\n【木子因】：哥哥，回来了？饭还热着。",
+        "npc_text": "",
+        "speaker": "木子因"
+      },
+      "options": [
+        {
+          "text": "（换鞋进屋）",
+          "next": "rt_home_company"
+        }
+      ]
+    },
+    "rt_home_company": {
+      "type": "dynamic",
+      "kind": "scene",
+      "auto": false,
+      "routine": true,
+      "speaker": "",
+      "routine_id": "home",
+      "routine_role": "slice",
+      "timeline": 20,
+      "intent": {
+        "description": "饭后陪伴：你处理文件，她抱着课本陪在旁边。"
+      },
+      "slice_from": 1170,
+      "slice_to": 1290,
+      "background": "room_day",
+      "presentation": {
+        "narrator": "【旁白】：你坐在桌边处理没看完的文件，她抱着膝盖坐在旁边，安静地翻自己的课本。\n【木子因】：哥哥，今天累吗？",
+        "npc_text": "",
+        "speaker": "木子因"
+      },
+      "options": [
+        {
+          "text": "（陪她说会儿话）",
+          "next": "rt_home_sleep"
+        }
+      ]
+    },
+    "rt_home_sleep": {
+      "type": "dynamic",
+      "kind": "scene",
+      "auto": false,
+      "routine": true,
+      "speaker": "",
+      "routine_id": "home",
+      "routine_role": "slice",
+      "timeline": 20,
+      "intent": {
+        "description": "睡前：她收好东西、推来热水，催你早点睡。"
+      },
+      "slice_from": 1290,
+      "slice_to": 1380,
+      "background": "night_room",
+      "presentation": {
+        "narrator": "【旁白】：她替你收好桌上的东西，又把热水推到你手边。\n【木子因】：早点睡，好不好？",
+        "npc_text": "",
+        "speaker": "木子因"
+      },
+      "options": [
+        {
+          "text": "（道晚安，睡下）",
+          "next": "rt_home_night"
+        }
+      ]
+    },
+    "rt_home_goodnight": {
+      "type": "dynamic",
+      "kind": "scene",
+      "auto": false,
+      "routine": true,
+      "speaker": "",
+      "routine_id": "home",
+      "routine_role": "slice",
+      "timeline": 20,
+      "intent": {
+        "description": "到家较早时的晚饭过渡：吃罢饭，她一直跟在你身后。"
+      },
+      "slice_from": 1080,
+      "slice_to": 1170,
+      "background": "kitchen_dinner",
+      "presentation": {
+        "narrator": "【旁白】：吃过饭，你把碗筷收拾停当，她一直跟在你身后。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "options": [
+        {
+          "text": "（坐下来陪她）",
+          "next": "rt_home_company"
+        }
+      ]
+    },
+    "rt_home_night": {
+      "type": "dynamic",
+      "kind": "scene",
+      "auto": false,
+      "routine": true,
+      "speaker": "",
+      "routine_id": "home",
+      "routine_role": "slice",
+      "timeline": 20,
+      "intent": {
+        "description": "23:00 晚安入睡：时间快进到次日 06:00。"
+      },
+      "slice_from": 1380,
+      "slice_to": 1440,
+      "background": "night_room",
+      "advance_to_clock": 360,
+      "advance_to_clock_nextday": true,
+      "presentation": {
+        "narrator": "【旁白】：你和木子因道了声晚安，回到自己的房间。\n【旁白】：躺在床上，一天的劳累让你很快闭眼。",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "options": [
+        {
+          "text": "（睡去）",
+          "next": "rt_home_wakeup"
+        }
+      ]
+    },
+    "rt_home_wakeup": {
+      "type": "dynamic",
+      "kind": "scene",
+      "auto": false,
+      "routine": true,
+      "speaker": "",
+      "routine_id": "home",
+      "routine_role": "tail",
+      "timeline": 20,
+      "intent": {
+        "description": "次日 06:00 醒来：新的一天，前往地图。"
+      },
+      "on_exit": "map",
+      "background": "room_day",
+      "presentation": {
+        "narrator": "【旁白】：清晨的阳光透过窗户照射在你的脸上。\n【旁白】：你的意识渐渐苏醒，朦胧地睁开双眼。\n【我】：又是新的一天啊…",
+        "npc_text": "",
+        "speaker": ""
+      },
+      "options": [
+        {
+          "text": "前往地图",
+          "next": ""
+        }
+      ]
     }
   },
   "_comment_1201": "1201 架构重订：三类节点以世界时钟 T0 划分（fixed=当刻/过期作废, dynamic=T0及之后/进库待命, preposable=T0之前）；链/树以 chain_id 标注，入口 chain_role=entry、链内 step、尾端 tail+tail_mark；关联链用 trigger.require_chains 声明依赖。init_after/insert_at 已废弃。",
   "_comment_chains_v5": "1201 链/树清单：seg_school_faint(时间链), seg_night(夜晚链), seg_absence_warn1/warn2(旷工预警树), seg_fired(离职公告链), seg_home_reunion(失业结局链), seg_company_resume(公司单节点入口)。C++ checkAbsenceWarnings 硬编码触发点保留，trigger 为 v5 可读取证声明。",
-  "_comment_prologue_v5": "1202：开场到第二天醒来归入固定链 seg_prologue（n1_entry→n_open_map，12 节点）；seg_night 并入其中。seg_school_faint 改为固定节点链。"
+  "_comment_prologue_v5": "1202：开场到第二天醒来归入固定链 seg_prologue（n1_entry→n_open_map，12 节点）；seg_night 并入其中。seg_school_faint 改为固定节点链。",
+  "_comment_routine_v7": "1202 日常链 routine：公司 seg_workday_checkin / 回家 seg_home_evening 走独立通道，不进 Frontier、剧情链优先；切片边界由 checkRoutinePreempt 让位固定时间链与 preempt_story 动态链。"
 }
